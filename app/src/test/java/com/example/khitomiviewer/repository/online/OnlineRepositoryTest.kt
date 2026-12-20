@@ -143,6 +143,12 @@ class OnlineRepositoryTest {
                 assertEquals("doujinshi", info.type)
                 assertTrue(repo.withThumbnails(info).thumb1.startsWith("https://"))
                 println("Korean=${ids.size} type=${type.size}")
+                val tags = listOf("full color", "female:glasses")
+                val search = OnlineSearch(tags.map { com.example.khitomiviewer.room.entity.Tag(name = it) })
+                val both = repo.searchIds(search, false)
+                assertTrue(both.isNotEmpty())
+                assertTrue(repo.info(both.first()).tagNames().containsAll(tags))
+                println("AND candidates=${both.size}")
             } finally {
                 api.hitomiClient.close()
             }

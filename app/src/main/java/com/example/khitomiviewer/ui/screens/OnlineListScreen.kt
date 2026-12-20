@@ -8,6 +8,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
@@ -22,6 +25,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.example.khitomiviewer.Screen
+import com.example.khitomiviewer.repository.online.OnlineSearch
+import com.example.khitomiviewer.room.entity.Tag
+import com.example.khitomiviewer.ui.OnlineSearchDialog
+import com.example.khitomiviewer.ui.tag.ONLINE_TAG
 import com.example.khitomiviewer.ui.GalleryExtendedCard
 import com.example.khitomiviewer.ui.GalleryListBrief
 import com.example.khitomiviewer.ui.GalleryListGrid
@@ -42,6 +49,7 @@ fun OnlineListScreen(
     val model: OnlineListViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val layout by app.galleryListUi.collectAsState("Extended")
+    val korean by app.tagKorean.collectAsState(true)
     val columns = when (layout) {
         "Grid" -> 2
         "Grid3" -> 3
@@ -53,6 +61,22 @@ fun OnlineListScreen(
     val scope = rememberCoroutineScope()
     val rows = model.rows
     val rowCount = (rows.size + columns - 1) / columns
+    var editing by remember { mutableStateOf(false) }
+    val state = remember(nav) { nav.getBackStackEntry(Screen.Online.route).savedStateHandle }
+    val tapped by state.getStateFlow<Array<String>?>(ONLINE_TAG, null).collectAsState()
+    LaunchedEffect(tapped) {
+        val values = tapped ?: return@LaunchedEffect
+        state.set<Array<String>?>(ONLINE_TAG, null)
+        val tag = Tag(name = values[0], koreanName = values[1].ifBlank { null })
+        if (tag.name !in model.search.names) {
+            model.submit(model.search.copy(tags = model.search.tags + tag))
+        }
+    }
+    var previousSearch by remember { mutableStateOf(model.search) }
+    LaunchedEffect(model.search) {
+        if (previousSearch != model.search) list.scrollToItem(0)
+        previousSearch = model.search
+    }
 
     DisposableEffect(lifecycle, model) {
         val observer = LifecycleEventObserver { _, event ->
@@ -87,12 +111,16 @@ fun OnlineListScreen(
     }
 
     ProvideGalleryViewModelKey(GalleryViewModelKeys.ONLINE) {
+        if (editing) OnlineSearchDialog(model, korean) { editing = false }
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { nav.popBackStack() }) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, "뒤로")
                 }
                 Text(Screen.Online.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                IconButton(onClick = { editing = true }) {
+                    Icon(Icons.Default.Search, "온라인 검색")
+                }
                 TextButton(onClick = {
                     if (nav.previousBackStackEntry?.destination?.route == Screen.List.route) {
                         nav.popBackStack()
@@ -100,6 +128,24 @@ fun OnlineListScreen(
                 }) { Text("기존 목록") }
                 IconButton(onClick = refresh, enabled = !model.refreshing) {
                     Icon(Icons.Default.Refresh, "온라인 목록 새로고침")
+                }
+            }
+            if (model.search.active) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 8.dp)) {
+                        val query = model.search
+                        query.tags.forEachIndexed { index, tag ->
+                            if (index > 0) Text(" AND ", Modifier.align(Alignment.CenterVertically))
+                            InputChip(selected = true,
+                                onClick = { model.submit(query.copy(tags = query.tags - tag)) },
+                                label = { Text((if (korean) tag.koreanName ?: tag.name else tag.name) + " ×") })
+                        }
+                        if (query.title.isNotBlank()) {
+                            InputChip(selected = true, onClick = { model.submit(query.copy(title = "")) },
+                                label = { Text("제목 · ${query.title} ×") })
+                        }
+                    }
+                    TextButton(onClick = { model.submit(OnlineSearch()) }) { Text("전체 해제") }
                 }
             }
             PullToRefreshBox(

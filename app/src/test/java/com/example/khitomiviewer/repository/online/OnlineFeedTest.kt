@@ -3,12 +3,18 @@ package com.example.khitomiviewer.repository.online
 import com.example.khitomiviewer.room.GalleryState
 import com.example.khitomiviewer.room.entity.Tag
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.util.Collections
+import java.nio.ByteBuffer
 
 class OnlineFeedTest {
     @get:Rule val folder = TemporaryFolder()
@@ -44,6 +50,53 @@ class OnlineFeedTest {
         assertEquals(2, rows.first().likeStatus)
         val blocked = prefs.copy(tags = mapOf("artist:a" to Tag(name = "artist:a", likeStatus = 0)))
         assertNull(blocked.applyTo(rows.first()))
+    }
+
+    @Test fun intersectBeforeDetailsAndSkipSyntheticIndexes() = runBlocking {
+        val repo = OnlineRepository(OnlineCache(folder.root)) { path ->
+            calls.add(path)
+            val ids = when (path) {
+                tagPath("artist:a") -> listOf(9, 8, 7, 5, 5)
+                tagPath("full color") -> listOf(5, 8, 6, 5)
+                tagPath("parody:b") -> listOf(6, 7)
+                else -> error(path)
+            }
+            ByteBuffer.allocate(ids.size * 4).apply { ids.forEach { putInt(it) } }.array()
+        }
+        val tags = listOf("artist:a", "full color", "artist:a", "group:null").map { Tag(name = it) }
+        assertArrayEquals(intArrayOf(8, 5), repo.searchIds(OnlineSearch(tags), false))
+        assertEquals(2, calls.size)
+        assertTrue(repo.searchIds(OnlineSearch(tags + Tag(name = "parody:b")), false).isEmpty())
+    }
+
+    @Test fun checkTitleAndAllTagsBeforeThumbnails() = runBlocking {
+        val repo = repo()
+        val tags = listOf(Tag(name = "artist:a"), Tag(name = "group:null"))
+        val ids = intArrayOf(9, 8, 7, 6, 5)
+        assertTrue(fetchRows(repo, ids, prefs, false, OnlineSearch(tags, "other")).isEmpty())
+        assertTrue(fetchRows(repo, ids, prefs, false, OnlineSearch(tags + Tag(name = "extra"))).isEmpty())
+        assertTrue(calls.none { it.endsWith(".html") })
+        val rows = fetchRows(repo, ids, prefs, false, OnlineSearch(tags, "T"))
+        assertEquals(listOf(8L, 5L), rows.map { it.gId })
+    }
+
+    @Test fun cancellingSearchStopsBothIndexRequests() = runBlocking {
+        val started = Channel<String>(2)
+        val repo = OnlineRepository(OnlineCache(folder.root)) { path ->
+            started.send(path)
+            try {
+                awaitCancellation()
+            } finally {
+                calls.add(path)
+            }
+        }
+        val search = OnlineSearch(listOf(Tag(name = "first"), Tag(name = "second")))
+        val job = launch { repo.searchIds(search, false) }
+        withTimeout(5000) {
+            repeat(2) { started.receive() }
+            job.cancelAndJoin()
+        }
+        assertEquals(search.names.map(::tagPath).toSet(), calls.toSet())
     }
 
     @Test fun rateLimitDoesNotBecomeEmptyResult() = runBlocking {

@@ -63,14 +63,16 @@ class OnlineFeed internal constructor(
         )
     }.flowOn(Dispatchers.IO)
 
-    internal suspend fun index(refresh: Boolean): IntArray = withContext(Dispatchers.Default) {
-        online.koreanIds(refresh).distinct().sortedDescending().toIntArray()
+    internal suspend fun index(search: OnlineSearch, refresh: Boolean) = online.searchIds(search, refresh)
+
+    internal suspend fun suggestions(keyword: String, selected: List<Tag>) = withContext(Dispatchers.IO) {
+        db.tagDao().findByKeyword("%$keyword%", selected.map { it.tagId }, 15)
     }
 
     internal suspend fun batch(
-        ids: IntArray, preferences: FeedPreferences, refresh: Boolean
+        ids: IntArray, preferences: FeedPreferences, refresh: Boolean, search: OnlineSearch
     ): List<GalleryFullDto> = withContext(Dispatchers.IO) {
-        val rows = fetchRows(online, ids, preferences, refresh)
+        val rows = fetchRows(online, ids, preferences, refresh, search)
         val names = rows.flatMap { row -> row.tags.map { it.name } }.distinct()
         val local = names.chunked(500).flatMap { db.tagDao().byNames(it) }.associateBy { it.name }
         rows.map { row ->
@@ -81,14 +83,17 @@ class OnlineFeed internal constructor(
 
 // Commit a complete batch only. A transient failure leaves its cursor unchanged for retry.
 internal suspend fun fetchRows(
-    online: OnlineRepository, ids: IntArray, preferences: FeedPreferences, refresh: Boolean
+    online: OnlineRepository, ids: IntArray, preferences: FeedPreferences, refresh: Boolean,
+    search: OnlineSearch = OnlineSearch()
 ): List<GalleryFullDto> = coroutineScope {
     ids.filter { preferences.galleries[it.toLong()]?.likeStatus != 0 }.map { id ->
         async {
             try {
                 val info = online.info(id, refresh)
                 val type = preferences.types[info.type] ?: return@async null
+                if (!info.title.contains(search.title, ignoreCase = true)) return@async null
                 val names = info.tagNames()
+                if (!names.containsAll(search.names)) return@async null
                 if (names.any { preferences.tags[it]?.likeStatus == 0 }) return@async null
                 val full = online.withThumbnails(info, refresh)
                 val user = preferences.galleries[id.toLong()]

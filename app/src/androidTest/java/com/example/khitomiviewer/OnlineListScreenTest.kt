@@ -44,6 +44,21 @@ class OnlineListScreenTest {
         rule.onNodeWithText("그리드3").performClick()
         waitFor(hasText("그리드3") and isNotEnabled())
         waitFor(hasContentDescription("thumbnail"))
+        rule.onNodeWithContentDescription("온라인 검색").performClick()
+        val field = rule.onAllNodes(hasSetTextAction())[0]
+        for (keyword in listOf("full color", "female:glasses")) {
+            field.performTextReplacement(keyword)
+            val option = hasText(keyword, substring = true) and hasClickAction() and
+                !hasSetTextAction() and !hasText("직접 추가", substring = true)
+            waitFor(option)
+            rule.onAllNodes(option)[0].performClick()
+        }
+        waitFor(hasText("선택한 태그 모두 포함 (AND) · 2개"))
+        rule.onNodeWithText("검색").performClick()
+        waitFor(hasText(" AND "))
+        rule.waitUntil(45000) { size() > 0 }
+        rule.onNodeWithText("전체 해제").performClick()
+        rule.waitUntil(45000) { size() >= 20 }
         rule.onNodeWithText("기존 목록").performClick()
         waitFor(hasText("온라인"))
     }

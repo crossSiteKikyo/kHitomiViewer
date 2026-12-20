@@ -67,7 +67,7 @@ interface TagDao {
   @Query("select count(tagId) from tag where likeStatus = 0")
   fun countDislikeTags(): Long
 
-  @Query("select * from tag where name like :keyword or koreanName like :keyword and tagId not in (:tagIds) limit :limit")
+  @Query("select * from tag where (name like :keyword or koreanName like :keyword) and tagId not in (:tagIds) order by name = trim(:keyword, '%') collate nocase desc, tagId limit :limit")
   fun findByKeyword(keyword: String, tagIds: List<Long>, limit: Int): List<Tag>
 
   // 번역 가능한 태그들 목록을 불러온다. artist, group, character는 번역하지 않고, parody, female, male, 그 외의 것들은 번역한다.

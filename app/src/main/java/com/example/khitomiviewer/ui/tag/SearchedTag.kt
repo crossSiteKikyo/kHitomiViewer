@@ -40,7 +40,7 @@ fun SearchedTag(
   val tagKorean by appViewModel.tagKorean.collectAsState(true)
 
   fun tagClick() {
-    navigateToTagSearch(navController, tag.tagId)
+    navigateToTagSearch(navController, tag)
   }
 
   var name = tag.name

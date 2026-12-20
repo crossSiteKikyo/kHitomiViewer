@@ -9,13 +9,46 @@ import androidx.lifecycle.viewModelScope
 import com.example.khitomiviewer.repository.online.FeedPreferences
 import com.example.khitomiviewer.repository.online.OnlineFeed
 import com.example.khitomiviewer.repository.online.OnlineHttpException
+import com.example.khitomiviewer.repository.online.OnlineSearch
+import com.example.khitomiviewer.room.entity.Tag
 import com.example.khitomiviewer.room.GalleryFullDto
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
+    var search by mutableStateOf(OnlineSearch())
+        private set
+
+    suspend fun suggestions(keyword: String, selected: List<Tag>): List<Tag> {
+        val excluded = selected.map { it.name }.toSet()
+        val local = feed.suggestions(keyword, selected)
+        val extra = rows.asSequence().flatMap { it.tags } + preferences?.tags.orEmpty().values
+        return (local.asSequence() + extra.filter { it.name.contains(keyword, ignoreCase = true) })
+            .filter { it.name !in excluded }.distinctBy { it.name }.take(15).toList()
+    }
+
+    fun submit(next: OnlineSearch) {
+        if (next == search) return
+        search = next
+        restart()
+    }
+
+    private fun restart() {
+        request?.cancel()
+        ids = null
+        rows = emptyList()
+        end = false
+        cursor = 0
+        manualNext = false
+        failedRefresh = false
+        firstFourMs = null
+        firstTwentyMs = null
+        load(replace = true)
+    }
+
     var rows by mutableStateOf(emptyList<GalleryFullDto>())
         private set
     var loading by mutableStateOf(false)
@@ -50,10 +83,14 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
                 feed.preferences.collect { next ->
                     val old = preferences
                     preferences = next
+                    if (old?.types != next.types || ids == null ||
+                        search.names.any { (old.tags[it]?.likeStatus == 0) != (next.tags[it]?.likeStatus == 0) }
+                    ) {
+                        restart()
+                        return@collect
+                    }
                     rows = rows.mapNotNull(next::applyTo)
-                    if (old?.types != next.types || ids == null) {
-                        load(replace = true)
-                    } else if (rows.size < 20 && !end && error == null) {
+                    if (rows.size < 20 && !end && error == null && !manualNext) {
                         more()
                     }
                 }
@@ -93,6 +130,7 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
     private fun load(replace: Boolean = false, force: Boolean = false) {
         if (paused) return
         val prefs = preferences ?: return
+        val query = search
         request?.cancel()
         loading = true
         refreshing = force
@@ -101,8 +139,8 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
             try {
                 val begin = SystemClock.elapsedRealtime()
                 val index = when {
-                    prefs.types.isEmpty() -> intArrayOf()
-                    replace -> feed.index(force)
+                    prefs.types.isEmpty() || query.names.any { prefs.tags[it]?.likeStatus == 0 } -> intArrayOf()
+                    replace -> feed.index(query, force)
                     else -> ids ?: return@launch
                 }
                 var position = if (replace) 0 else cursor
@@ -113,7 +151,8 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
                 do {
                     // Paint the first cards without waiting for all 20 candidates.
                     val until = minOf(position + (if (reset) 6 else 20), limit)
-                    val batch = feed.batch(index.copyOfRange(position, until), prefs, force)
+                    val batch = feed.batch(index.copyOfRange(position, until), prefs, force, query)
+                    ensureActive()
                     if (reset) {
                         ids = index
                         rows = emptyList()
@@ -137,10 +176,13 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                ensureActive()
                 failedRefresh = force
-                error = if (e is OnlineHttpException && e.status == 429)
-                    "요청이 많습니다. 잠시 후 다시 시도하세요."
-                else "온라인 목록을 불러오지 못했습니다."
+                error = when ((e as? OnlineHttpException)?.status) {
+                    429 -> "요청이 많습니다. 잠시 후 다시 시도하세요."
+                    404, 410 -> "한국어 태그 인덱스를 찾지 못했습니다. 태그 이름을 확인하세요."
+                    else -> "온라인 목록을 불러오지 못했습니다."
+                }
             } finally {
                 if (isActive) {
                     loading = false
