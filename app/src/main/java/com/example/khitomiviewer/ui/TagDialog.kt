@@ -27,7 +27,6 @@ import com.example.khitomiviewer.viewmodel.AppViewModel
 import com.example.khitomiviewer.viewmodel.DialogViewModel
 import com.example.khitomiviewer.viewmodel.SearchViewModel
 import com.example.khitomiviewer.viewmodel.activityGalleryViewModelOrNull
-import com.example.khitomiviewer.viewmodel.activityTagViewModelOrNull
 
 @Composable
 fun TagDialog(isTagDialogOpen: MutableState<Boolean>) {
@@ -35,14 +34,12 @@ fun TagDialog(isTagDialogOpen: MutableState<Boolean>) {
   val activity = LocalActivity.current as ComponentActivity
   val dialogViewModel: DialogViewModel = viewModel(activity)
   val galleryViewModel = activityGalleryViewModelOrNull()
-  val tagViewModel = activityTagViewModelOrNull()
   val searchViewModel: SearchViewModel = viewModel(activity)
 
   fun changeStatus(status: Int) {
     isTagDialogOpen.value = false
     dialogViewModel.changeTagLike(status) {
       galleryViewModel?.galleryReLoading()
-      tagViewModel?.tagReLoading()
       searchViewModel.currentSearchTagsReLoading()
     }
   }

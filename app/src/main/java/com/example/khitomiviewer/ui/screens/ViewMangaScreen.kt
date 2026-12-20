@@ -69,7 +69,8 @@ fun ViewMangaScreen(
   val imageHashes = viewMangaViewModel.imageHashes
   var imagesLoading by viewMangaViewModel.imagesLoading
 
-  LaunchedEffect(gId) {
+  var retry by remember(gId) { mutableStateOf(0) }
+  LaunchedEffect(gId, retry) {
     viewMangaViewModel.setGalleryImages(gId)
   }
 
@@ -98,9 +99,11 @@ fun ViewMangaScreen(
     }
   }
 
-  if (viewMangaViewModel.notExist) {
+  if (viewMangaViewModel.error != null) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-      Text("없는 갤러리입니다")
+      androidx.compose.material3.TextButton(onClick = { retry++ }) {
+        Text("${viewMangaViewModel.error} 다시 시도")
+      }
     }
   } else if (imagesLoading) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

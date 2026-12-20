@@ -9,7 +9,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.khitomiviewer.PreferenceManager
 import com.example.khitomiviewer.repository.GalleryRepository
 import com.example.khitomiviewer.repository.HitomiRepository
-import com.example.khitomiviewer.repository.HitomiSync
+import com.example.khitomiviewer.repository.online.OnlineLibrary
+import com.example.khitomiviewer.repository.online.lookupMessage
 import com.example.khitomiviewer.room.GalleryFullDto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -28,7 +29,7 @@ class GalleryViewModel(
   private val galleryRepository: GalleryRepository,
   private val hitomiRepository: HitomiRepository,
   private val prefManager: PreferenceManager,
-  private val hitomiSync: HitomiSync
+  val library: OnlineLibrary
 ) : ViewModel() {
 
   val pageSize =
@@ -90,48 +91,21 @@ class GalleryViewModel(
     }
     return withContext(Dispatchers.IO) {
       try {
-        hitomiSync.ensureKoreanCrawlWatermark()
-        if (galleryRepository.existsById(gId)) {
-          return@withContext LikedGalleryImportResult(
-            false,
-            "이미 목록에 있는 작품입니다. 한국어로 수집된 gid는 추가할 수 없습니다."
-          )
-        }
-        val info = hitomiRepository.fetchGalleryFullInfo(gId.toInt())
-        hitomiRepository.insertGalleryInfo(
-          info.galleryInfo,
-          info.thumb1,
-          info.thumb2
-        )
+        val info = library.online.info(gId.toInt())
         galleryRepository.updateGalleryLike(gId, 2, System.currentTimeMillis())
         galleryRepository.clearMatchSetCache()
-        LikedGalleryImportResult(true, "좋아요로 저장했습니다.\n${info.galleryInfo.title}")
+        LikedGalleryImportResult(true, "좋아요로 저장했습니다.\n${info.title}")
       } catch (e: Exception) {
         LikedGalleryImportResult(
           false,
-          "가져오지 못했습니다. ${e.message ?: "알 수 없는 오류"}"
+          e.lookupMessage()
         )
       }
     }
   }
 
-  fun getLikeGalleries(page: Long, galleryLikeStatusOrder: String) =
-    viewModelScope.launch(Dispatchers.IO) {
-      galleries = galleryRepository.findLikeGalleries(page, pageSize.value, galleryLikeStatusOrder)
-    }
-
-  fun setMaxPageLikeGalleries() = viewModelScope.launch(Dispatchers.IO) {
-    updateMaxPage(galleryRepository.countLikeGalleries())
-  }
-
-  fun getDislikeGalleries(page: Long, galleryLikeStatusOrder: String) =
-    viewModelScope.launch(Dispatchers.IO) {
-      galleries =
-        galleryRepository.findDislikeGalleries(page, pageSize.value, galleryLikeStatusOrder)
-    }
-
-  fun setMaxPageDislikeGalleries() = viewModelScope.launch(Dispatchers.IO) {
-    updateMaxPage(galleryRepository.countDislikeGalleries())
+  fun clearPreference(id: Long) = viewModelScope.launch(Dispatchers.IO) {
+    galleryRepository.updateGalleryLike(id, 1, 0L)
   }
 
   fun getGalleriesWithLikedTags(page: Long) = viewModelScope.launch(Dispatchers.IO) {
@@ -142,15 +116,8 @@ class GalleryViewModel(
     updateMaxPage(galleryRepository.countGalleriesWithLikedTags())
   }
 
-  fun getRecordGalleries(page: Long) = viewModelScope.launch(Dispatchers.IO) {
-    galleries = galleryRepository.findRecordGalleries(page, pageSize.value)
-  }
-
-  fun setMaxPageRecordGalleries() = viewModelScope.launch(Dispatchers.IO) {
-    updateMaxPage(galleryRepository.countRecordGalleries())
-  }
-
   fun galleryReLoading() = viewModelScope.launch(Dispatchers.IO) {
+    if (galleries.isEmpty()) return@launch
     delay(20)
     val gIdList = galleries.map { g -> g.gId }
     galleries = galleryRepository.findFullDtosByIds(gIdList)

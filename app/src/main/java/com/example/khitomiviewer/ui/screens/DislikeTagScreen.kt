@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.example.khitomiviewer.Screen
-import com.example.khitomiviewer.ui.Pagination
 import com.example.khitomiviewer.ui.TagList
 import com.example.khitomiviewer.viewmodel.AppViewModel
 import com.example.khitomiviewer.viewmodel.ProvideTagViewModelKey
@@ -57,12 +56,7 @@ fun DislikeTagScreen(
     coroutineScope.launch { verticalScrollState.scrollTo(0) }
   }
 
-  LaunchedEffect(page, tagLikeStatusOrder) {
-    tagViewModel.getDislikeTags(page, tagLikeStatusOrder)
-  }
-
   LaunchedEffect(Unit) {
-    tagViewModel.setMaxPageDislikeTags()
     // 볼륨 키 가로채기 활성화
     appViewModel.isPaginationActive.value = true
     // 볼륨 키 이벤트 구독
@@ -111,9 +105,7 @@ fun DislikeTagScreen(
         Text("사전순")
       }
     }
-    Pagination(false, page, tagViewModel.maxPage, onPageMove)
-    TagList(navController, isTagDialogOpen)
-    Pagination(true, page, tagViewModel.maxPage, onPageMove)
+    TagList(navController, isTagDialogOpen, 0, page, tagLikeStatusOrder, onPageMove)
   }
   }
 }

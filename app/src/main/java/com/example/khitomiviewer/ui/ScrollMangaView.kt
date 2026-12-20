@@ -131,7 +131,7 @@ fun ScrollMangaView(
   LaunchedEffect(currentPage) {
     delay(100)  //너무 자주 업데이트 하는 것을 방지한다.
     if (currentPage > 0)
-      viewMangaViewModel.updateLastPage(gId, currentPage)
+      viewMangaViewModel.updateLastPage(gId, currentPage + 1)
   }
 
   LaunchedEffect(Unit) {
@@ -143,7 +143,7 @@ fun ScrollMangaView(
           "이동", duration = SnackbarDuration.Long
         )
       if (result == SnackbarResult.ActionPerformed) {
-        listState.scrollToItem(viewMangaViewModel.lastPage.intValue)
+        listState.scrollToItem(viewMangaViewModel.lastPage.intValue - 1)
       }
     }
   }

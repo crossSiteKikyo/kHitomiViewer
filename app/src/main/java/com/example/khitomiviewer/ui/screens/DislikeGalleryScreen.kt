@@ -26,11 +26,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.example.khitomiviewer.Screen
-import com.example.khitomiviewer.ui.GalleryListBrief
-import com.example.khitomiviewer.ui.GalleryListExtended
-import com.example.khitomiviewer.ui.GalleryListGrid
+import com.example.khitomiviewer.ui.SavedGalleryList
+import com.example.khitomiviewer.repository.online.Shelf
 import com.example.khitomiviewer.ui.GalleryListUiSelect
-import com.example.khitomiviewer.ui.Pagination
 import com.example.khitomiviewer.viewmodel.AppViewModel
 import com.example.khitomiviewer.viewmodel.GalleryViewModelKeys
 import com.example.khitomiviewer.viewmodel.ProvideGalleryViewModelKey
@@ -63,12 +61,7 @@ fun DislikeGalleryScreen(
     coroutineScope.launch { verticalScrollState.scrollTo(0) }
   }
 
-  LaunchedEffect(page, galleryLikeStatusOrder) {
-    galleryViewModel.getDislikeGalleries(page, galleryLikeStatusOrder)
-  }
-
   LaunchedEffect(Unit) {
-    galleryViewModel.setMaxPageDislikeGalleries()
     // 볼륨 키 가로채기 활성화
     appViewModel.isPaginationActive.value = true
     // 볼륨 키 이벤트 구독
@@ -118,14 +111,8 @@ fun DislikeGalleryScreen(
       }
     }
     GalleryListUiSelect()
-    Pagination(false, page, galleryViewModel.maxPage, onPageMove)
-    if (galleryListUi == "Extended")
-      GalleryListExtended(navController, isTagDialogOpen, isGalleryDialogOpen)
-    else if (galleryListUi == "Brief")
-      GalleryListBrief(navController, isGalleryDialogOpen, isGalleryDetailDialogOpen)
-    else
-      GalleryListGrid(isGalleryDialogOpen, isGalleryDetailDialogOpen)
-    Pagination(true, page, galleryViewModel.maxPage, onPageMove)
+    SavedGalleryList(navController, isTagDialogOpen, isGalleryDialogOpen, isGalleryDetailDialogOpen,
+        Shelf.DISLIKED, page, galleryLikeStatusOrder, galleryListUi, onPageMove)
   }
   }
 }

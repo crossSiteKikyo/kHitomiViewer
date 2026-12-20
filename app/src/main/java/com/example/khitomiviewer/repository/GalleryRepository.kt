@@ -22,43 +22,12 @@ class GalleryRepository(private val db: KHitomiDatabase, private val users: User
         return toFullDtos(galleryList)
     }
 
-    suspend fun findLikeGalleries(page: Long, pageSize: Int, order: String): List<GalleryFullDto> {
-        val limit = pageSize
-        val offset = (page - 1) * pageSize
-        val galleryList = when (order) {
-            "statusChangedAt" -> galleryDao.findLikeOrderByLikeStatusChangedAt(limit, offset)
-            else -> galleryDao.findLikeOrderBygId(limit, offset)
-        }
-        return toFullDtos(galleryList)
-    }
-
-    fun countLikeGalleries(): Long = galleryDao.countLikeGalleries()
-
-    suspend fun findDislikeGalleries(page: Long, pageSize: Int, order: String): List<GalleryFullDto> {
-        val limit = pageSize
-        val offset = (page - 1) * pageSize
-        val galleryList = when (order) {
-            "statusChangedAt" -> galleryDao.findDislikeOrderByLikeStatusChangedAt(limit, offset)
-            else -> galleryDao.findDislikeOrderBygId(limit, offset)
-        }
-        return toFullDtos(galleryList)
-    }
-
-    fun countDislikeGalleries(): Long = galleryDao.countDislikeGalleries()
-
     suspend fun findGalleriesWithLikedTags(page: Long, pageSize: Int): List<GalleryFullDto> {
         val galleryList = galleryDao.getGalleriesWithLikedTags(pageSize, (page - 1) * pageSize)
         return toFullDtos(galleryList)
     }
 
     fun countGalleriesWithLikedTags(): Long = galleryDao.countGalleriesWithLikedTags()
-
-    suspend fun findRecordGalleries(page: Long, pageSize: Int): List<GalleryFullDto> {
-        val galleryList = galleryDao.getRecordGalleries(pageSize, (page - 1) * pageSize)
-        return toFullDtos(galleryList)
-    }
-
-    fun countRecordGalleries(): Long = galleryDao.countRecordGalleries()
 
     suspend fun findByCondition(
         page: Long,

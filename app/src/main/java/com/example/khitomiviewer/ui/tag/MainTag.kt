@@ -40,11 +40,6 @@ fun MainTag(
   val tagKorean by appViewModel.tagKorean.collectAsState(true)
 
   fun tagClick() {
-    if (tag.tagId == 0L && navController.currentDestination?.route != com.example.khitomiviewer.Screen.Online.route) {
-      dialogViewModel.setTag(tag)
-      isTagDialogOpen.value = true
-      return
-    }
     navigateToTagSearch(navController, tag)
     if (isGalleryDetailDialogOpen != null)
       isGalleryDetailDialogOpen.value = false

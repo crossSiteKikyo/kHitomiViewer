@@ -8,6 +8,7 @@ import com.example.khitomiviewer.api.GithubApi
 import com.example.khitomiviewer.api.HitomiApi
 import com.example.khitomiviewer.repository.online.OnlineRepository
 import com.example.khitomiviewer.repository.online.OnlineFeed
+import com.example.khitomiviewer.repository.online.OnlineLibrary
 import com.example.khitomiviewer.room.DatabaseProvider
 import com.example.khitomiviewer.room.KHitomiDatabase
 
@@ -22,6 +23,7 @@ class AppRepositories internal constructor(
     val users = UserStore(userDb, db)
     val gallery = GalleryRepository(db, users)
     val onlineFeed = OnlineFeed(online, db, prefs, users)
+    val library = OnlineLibrary(online, users) { names -> db.tagDao().byNames(names) }
     val tag = TagRepository(db, users)
     val hitomi = HitomiRepository(db, hitomiApi, users)
     val backup = BackupRepository(users, gallery::clearMatchSetCache)

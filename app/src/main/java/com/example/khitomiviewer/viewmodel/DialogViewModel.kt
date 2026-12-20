@@ -6,14 +6,15 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.khitomiviewer.repository.GalleryRepository
-import com.example.khitomiviewer.repository.HitomiRepository
+import com.example.khitomiviewer.repository.online.OnlineLibrary
+import com.example.khitomiviewer.repository.online.lookupMessage
+import kotlinx.coroutines.Job
 import com.example.khitomiviewer.repository.TagRepository
 import com.example.khitomiviewer.room.GalleryFullDto
 import com.example.khitomiviewer.room.entity.Tag
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
-import java.util.concurrent.atomic.AtomicInteger
 
 data class GalleryPreviewFile(
     val hash: String,
@@ -25,7 +26,7 @@ data class GalleryPreviewFile(
 class DialogViewModel(
     private val galleryRepository: GalleryRepository,
     private val tagRepository: TagRepository,
-    private val hitomiRepository: HitomiRepository
+    private val library: OnlineLibrary
 ) : ViewModel() {
 
     var selectedTag by mutableStateOf<Tag?>(null)
@@ -34,7 +35,9 @@ class DialogViewModel(
     var previewLoading by mutableStateOf(false)
     var previewError by mutableStateOf<String?>(null)
     var relatedGalleries by mutableStateOf<List<GalleryFullDto>>(emptyList())
-    private val previewRequest = AtomicInteger(0)
+    var relatedLoading by mutableStateOf(false)
+    var relatedError by mutableStateOf<String?>(null)
+    private var previewRequest: Job? = null
 
     val selectedGalleryDetail = mutableStateOf<GalleryFullDto?>(null)
 
@@ -54,35 +57,39 @@ class DialogViewModel(
 
     fun setGallery(row: GalleryFullDto, resetPreviewImmediately: Boolean = true) {
         val gId = row.gId
-        val request = previewRequest.incrementAndGet()
+        previewRequest?.cancel()
         selectedGallery = row
-        if (resetPreviewImmediately) {
-            previewFiles = emptyList()
-            relatedGalleries = emptyList()
-        }
+        if (resetPreviewImmediately) previewFiles = emptyList()
+        relatedGalleries = emptyList()
+        relatedError = null
         previewError = null
         previewLoading = true
-        viewModelScope.launch(Dispatchers.IO) {
+        previewRequest = viewModelScope.launch {
             try {
-                val info = hitomiRepository.getGalleryInfo(gId.toInt())
-                if (request != previewRequest.get()) return@launch
-                previewFiles = info.files
-                    .filter { it.hash.length >= 3 }
+                val info = library.online.info(gId.toInt())
+                previewFiles = info.files.filter { it.hash.length >= 3 }
                     .map { GalleryPreviewFile(it.hash, it.hasavif == 1, it.width, it.height) }
-                relatedGalleries = if (info.related.isEmpty()) {
-                    emptyList()
-                } else {
-                    galleryRepository.findFullDtosByIds(info.related)
-                }
             } catch (e: Exception) {
-                if (request == previewRequest.get()) {
-                    previewFiles = emptyList()
-                    relatedGalleries = emptyList()
-                    previewError = "미리보기를 가져오지 못했습니다."
-                }
-            } finally {
-                if (request == previewRequest.get()) previewLoading = false
+                previewError = e.lookupMessage()
+                previewFiles = emptyList()
             }
+            previewLoading = false
+        }
+    }
+
+    suspend fun loadRelated(id: Long) {
+        relatedLoading = true
+        relatedError = null
+        try {
+            val info = library.online.info(id.toInt())
+            val items = library.related(info.related.filterNot { it == id })
+            relatedGalleries = items.mapNotNull { it.row }
+            val failed = items.size - relatedGalleries.size
+            if (failed > 0) relatedError = "관련 갤러리 ${failed}개를 불러오지 못했습니다."
+        } catch (e: Exception) {
+            relatedError = e.lookupMessage()
+        } finally {
+            relatedLoading = false
         }
     }
 

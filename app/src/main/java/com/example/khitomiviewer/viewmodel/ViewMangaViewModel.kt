@@ -1,6 +1,5 @@
 package com.example.khitomiviewer.viewmodel
 
-import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -10,20 +9,24 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.khitomiviewer.PreferenceManager
 import com.example.khitomiviewer.repository.GalleryRepository
-import com.example.khitomiviewer.repository.HitomiRepository
+import com.example.khitomiviewer.repository.online.OnlineRepository
+import com.example.khitomiviewer.repository.online.lookupMessage
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class ViewMangaViewModel(
     private val galleryRepository: GalleryRepository,
-    private val hitomiRepository: HitomiRepository,
+    private val online: OnlineRepository,
     private val prefManager: PreferenceManager
 ) : ViewModel() {
 
-    private var lastGid: Long? = null
+    private val writes = Mutex()
     var imageHashes = mutableStateListOf<String>()
     var imagesLoading = mutableStateOf(true)
-    var notExist by mutableStateOf(false)
+    var error by mutableStateOf<String?>(null)
     val title = mutableStateOf("제목")
 
     val lastPage = mutableIntStateOf(1)
@@ -52,35 +55,37 @@ class ViewMangaViewModel(
     val tempPeriod = mutableStateOf("")
     val isAutoPlaying = mutableStateOf(false)
 
-    fun setGalleryImages(gId: Long) = viewModelScope.launch(Dispatchers.IO) {
-        galleryRepository.updateLastReadAt(gId)
-        lastPage.intValue = galleryRepository.lastReadPage(gId)
-        if (lastGid == gId) {
-            imagesLoading.value = false
-            return@launch
-        }
-        notExist = false
-        lastGid = null
+    suspend fun setGalleryImages(gId: Long) {
         imagesLoading.value = true
+        error = null
         imageHashes.clear()
         try {
-            val galleryInfo = hitomiRepository.getGalleryInfo(gId.toInt())
-            title.value = galleryInfo.title
-            imageHashes.addAll(galleryInfo.files.map { it.hash })
-            lastGid = gId
-            Log.i("갤러리 이미지 개수", "${galleryInfo.files.size}")
+            require(gId in 1..Int.MAX_VALUE.toLong())
+            val info = online.info(gId.toInt())
+            val hashes = info.files.map { it.hash }
+            if (hashes.isNotEmpty()) {
+                require(hashes.all { it.length >= 3 && it.takeLast(3).toIntOrNull(16) != null })
+                lastPage.intValue = writes.withLock {
+                    withContext(Dispatchers.IO) {
+                        galleryRepository.updateLastReadAt(gId)
+                        galleryRepository.lastReadPage(gId).coerceIn(1, hashes.size)
+                    }
+                }
+            }
+            title.value = info.title
+            imageHashes.addAll(hashes)
         } catch (e: Exception) {
-            notExist = true
-            Log.e("뭔가오류", "존재하지 않는다?")
+            error = e.lookupMessage()
         }
         imagesLoading.value = false
     }
 
-    fun reloadLastPage(gId: Long) = viewModelScope.launch(Dispatchers.IO) {
-        lastPage.intValue = galleryRepository.lastReadPage(gId)
+    fun reloadLastPage(gId: Long) = viewModelScope.launch {
+        val page = writes.withLock { withContext(Dispatchers.IO) { galleryRepository.lastReadPage(gId) } }
+        lastPage.intValue = page.coerceIn(1, imageHashes.size.coerceAtLeast(1))
     }
 
-    fun updateLastPage(gId: Long, page: Int) = viewModelScope.launch(Dispatchers.IO) {
-        galleryRepository.updateLastReadPage(gId, page)
+    fun updateLastPage(gId: Long, page: Int) = viewModelScope.launch {
+        writes.withLock { withContext(Dispatchers.IO) { galleryRepository.updateLastReadPage(gId, page) } }
     }
 }

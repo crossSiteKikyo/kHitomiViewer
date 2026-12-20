@@ -30,7 +30,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import kotlinx.coroutines.CancellationException
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.LinearProgressIndicator
+import com.example.khitomiviewer.ui.tag.openOnlineSearch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,7 +70,8 @@ import com.example.khitomiviewer.viewmodel.activityTagViewModel
 @Composable
 fun TagList(
   navController: NavHostController,
-  isTagDialogOpen: MutableState<Boolean>
+  isTagDialogOpen: MutableState<Boolean>,
+  status: Int, page: Long, order: String, move: (Long) -> Unit
 ) {
   // 전역 viewModel들
   val activity = LocalActivity.current as ComponentActivity
@@ -78,13 +85,24 @@ fun TagList(
   val isAvifFormat by appViewModel.isAvifFormat.collectAsState(false)
   val context = LocalContext.current
 
-  val tagDtoList by remember { derivedStateOf { tagViewModel.tagDtoList } }
+  val flow = remember(status, page, order) {
+    tagViewModel.library.tags(status, order, page, tagViewModel.pageSize)
+  }
+  val result by flow.collectAsState(null)
+  val slice = result
+  if (slice == null) {
+    LinearProgressIndicator()
+    return
+  }
+  LaunchedEffect(slice.pages) { tagViewModel.maxPage = slice.pages }
+  Pagination(false, slice.page, slice.pages, move)
+  val tagDtoList = slice.items
 
   if (tagDtoList.isEmpty())
     Text("결과가 없습니다", style = TextStyle(fontSize = 50.sp))
   else {
     // 태그마다 카드 만들기
-    for (t in tagDtoList) {
+    for (t in tagDtoList) key(t.name, t.likeStatus) {
       val isDislike = t.likeStatus == 0
       var isHide by remember { mutableStateOf(true) }
       val cardBorderColor: Color = when (t.likeStatus) {
@@ -113,15 +131,10 @@ fun TagList(
           .padding(vertical = 7.dp)
           .combinedClickable(
             onClick = {
-              navController.navigate(
-                Screen.List.createRoute(
-                  1L,
-                  longArrayOf(t.tagId)
-                )
-              )
+              openOnlineSearch(navController, t)
             },
             onLongClick = {
-              dialogViewModel.setTag(Tag(t.tagId, t.name, t.koreanName, t.likeStatus))
+              dialogViewModel.setTag(t)
               isTagDialogOpen.value = true
             }
           ),
@@ -164,17 +177,32 @@ fun TagList(
             )
           }
         } else {
+          var retry by remember { mutableStateOf(0) }
+          val thumbs by produceState<List<String>?>(null, t.name, retry) {
+            value = null
+            value = try {
+              tagViewModel.library.previews(t.name)
+            } catch (e: CancellationException) {
+              throw e
+            } catch (_: Exception) {
+              emptyList()
+            }
+          }
+          if (thumbs == null) LinearProgressIndicator()
+          else if (thumbs.isNullOrEmpty()) {
+            TextButton(onClick = { retry++ }) { Text("미리보기 다시 시도") }
+          }
           Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
               .fillMaxWidth()
           ) {
-            for (i in t.galleries.indices) {
+            for ((i, thumb) in thumbs.orEmpty().withIndex()) {
               AsyncImage(
                 model = ImageRequest.Builder(context)
                   .data(
                     decodeThumbnail(
-                      t.galleries[i].thumb1,
+                      thumb,
                       hitomiViewModel.mList,
                       hitomiViewModel.thumbChar2.value,
                       hitomiViewModel.thumbChar1.value,
@@ -199,4 +227,5 @@ fun TagList(
       }
     }
   }
+  Pagination(true, slice.page, slice.pages, move)
 }

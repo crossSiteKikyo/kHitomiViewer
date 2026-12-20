@@ -1,10 +1,18 @@
 package com.example.khitomiviewer
 
 import androidx.room.Room
+import android.database.sqlite.SQLiteDatabase
+import android.net.Uri
+import java.io.File
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.khitomiviewer.json.*
 import com.example.khitomiviewer.repository.BackupRepository
 import com.example.khitomiviewer.repository.UserStore
+import com.example.khitomiviewer.repository.GalleryRepository
+import com.example.khitomiviewer.repository.online.*
+import com.example.khitomiviewer.viewmodel.ViewMangaViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.example.khitomiviewer.room.KHitomiDatabase
 import com.example.khitomiviewer.room.UserDatabase
 import com.example.khitomiviewer.room.entity.Gallery
@@ -56,6 +64,78 @@ class UserStoreTest {
         assertEquals(1, catalog.galleryDao().findById(42).likeStatus)
         assertEquals(0L, catalog.galleryDao().findById(42).lastReadAt)
         assertEquals(2, catalog.tagDao().findByName("artist:a").likeStatus)
+    }
+
+    @Test fun pupilAndVioletImportWithoutCatalog() = runBlocking {
+        val pupil = json.decodeFromString<PupilBackup>(
+            """{"favorites":[41],"favorite_tags":[{"area":"series","tag":"example"}],"extra":0}"""
+        )
+        backup.importPupilBackupInfo(pupil)
+        val file = File.createTempFile("violet", ".db", context.cacheDir)
+        try {
+            SQLiteDatabase.openOrCreateDatabase(file, null).use { violet ->
+                violet.execSQL("CREATE TABLE BookmarkArticle(Article INTEGER, DateTime TEXT)")
+                violet.execSQL("INSERT INTO BookmarkArticle VALUES (42, '2025-01-01 01:02:03.000000')")
+                violet.execSQL("CREATE TABLE LOCAL_FAVORITES(GID INTEGER, TIME INTEGER)")
+                violet.execSQL("INSERT INTO LOCAL_FAVORITES VALUES (43, 100)")
+                violet.execSQL("CREATE TABLE BookmarkArtist(Artist TEXT, DateTime TEXT, IsGroup INTEGER)")
+                violet.execSQL("INSERT INTO BookmarkArtist VALUES ('group1','2025-01-01 01:02:03.000000',1)")
+                violet.execSQL("INSERT INTO BookmarkArtist VALUES ('artist1','2025-01-01 01:02:03.000000',0)")
+                violet.execSQL("CREATE TABLE ArticleReadLog(Article INTEGER,DateTimeStart TEXT,LastPage INTEGER)")
+                violet.execSQL("INSERT INTO ArticleReadLog VALUES (42,'2025-01-01 01:02:03.000000',7)")
+            }
+            val model = DataExportImportViewModel(backup)
+            repeat(2) { model.importFromVioletDatabase(context, Uri.fromFile(file)).join() }
+            val result = users.export()
+            assertEquals(listOf(41L, 42L, 43L), result.galleries.map { it.gId })
+            assertEquals(listOf("artist:artist1", "group:group1", "parody:example"), result.tags.map { it.name })
+            assertEquals(7, users.lastPage(42))
+            assertTrue(result.galleryRecords!!.single().lastReadAt > 0)
+            assertEquals(result, json.decodeFromString<TagsAndGalleries>(json.encodeToString(result)))
+        } finally {
+            file.delete()
+        }
+        Unit
+    }
+
+    @Test fun relatedAndResumeUseUserDataWithoutCatalog() = runBlocking {
+        val cache = File.createTempFile("library", ".tmp", context.cacheDir)
+        cache.delete()
+        cache.mkdir()
+        try {
+            val api = OnlineRepository(OnlineCache(cache)) { path ->
+                when (path) {
+                    "n/index-korean.nozomi" -> byteArrayOf(0, 0, 0, 42, 0, 0, 0, 43)
+                    "galleries/42.js" -> """var galleryinfo = {"id":"42","title":"fixture","type":"manga","date":"test",
+                        "files":[{"width":1,"height":1,"hash":"abc","name":"1"},{"width":1,"height":1,"hash":"def","name":"2"}]}""".toByteArray()
+                    else -> throw OnlineHttpException(410)
+                }
+            }
+            users.read(42, 7)
+            users.setGallery(42, 2, 300L)
+            users.setTag("artist:null", 0, 400L)
+            val library = OnlineLibrary(api, users) { emptyList() }
+            val rows = library.related(listOf(43, 41, 42, 42))
+            assertEquals(listOf(43L, 42L), rows.map { it.state.gId })
+            assertNotNull(rows.first().error)
+            assertEquals(0, rows.last().row!!.tags.first().likeStatus)
+            assertEquals(7, rows.last().row!!.lastReadPage)
+            assertEquals(300L, library.galleries(Shelf.LIKED, "statusChangedAt", 1, 20)
+                .first().first.items.single().likeStatusChangedAt)
+            val viewer = ViewMangaViewModel(GalleryRepository(catalog, users), api, PreferenceManager(context))
+            withContext(Dispatchers.Main) { viewer.setGalleryImages(42) }
+            assertEquals(2, viewer.lastPage.intValue)
+            viewer.updateLastPage(42, 1).join()
+            assertEquals(1, users.lastPage(42))
+            val before = users.export()
+            withContext(Dispatchers.Main) { viewer.setGalleryImages(43) }
+            assertNotNull(viewer.error)
+            assertEquals(before, users.export())
+        } finally {
+            cache.listFiles()?.forEach { it.delete() }
+            cache.delete()
+        }
+        Unit
     }
 
     @Test fun failedMigrationCanRetry() = runBlocking {

@@ -21,6 +21,53 @@ class ViewerTestRunner : AndroidJUnitRunner() {
 class OnlineListScreenTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
+    @Test fun savedListsWorkWithoutCatalogRows() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("library") == "true")
+        val repos = AppRepositories.get(rule.activity)
+        val users = repos.users
+        val id = Int.MAX_VALUE.toLong() + 1
+        check(users.export().let { it.galleries.isEmpty() && it.tags.isEmpty() && it.galleryRecords.isNullOrEmpty() })
+        fun waitFor(text: String) {
+            rule.waitUntil(30000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        }
+        fun menu(text: String) {
+            rule.onNodeWithContentDescription("메뉴").performClick()
+            waitFor(text)
+            rule.onNodeWithText(text).performScrollTo().performClick()
+        }
+        try {
+            users.setGallery(id, 2, 100)
+            users.read(id, 7)
+            users.setTag("artist:local-only-test", 0, 200)
+            waitFor("온라인")
+            rule.onNodeWithContentDescription("좋아요한 갤러리들").performClick()
+            waitFor("gid $id · 마지막 7페이지")
+            waitFor("좋아요 해제")
+            users.setGallery(id, 0, 300)
+            waitFor("결과가 없습니다")
+            menu("갤러리 싫어요(차단)")
+            waitFor("싫어요 해제")
+            menu("기록")
+            waitFor("기록 삭제")
+            menu("태그 싫어요(차단)")
+            waitFor("artist:local-only-test")
+            users.setTag("full color", 2, 400)
+            rule.onNodeWithContentDescription("좋아요한 태그들").performClick()
+            waitFor("사전순")
+            rule.waitUntil(30000) {
+                rule.onAllNodesWithContentDescription("thumbnail").fetchSemanticsNodes().isNotEmpty()
+            }
+            rule.onAllNodesWithContentDescription("thumbnail")[0].performClick()
+            waitFor("전체 해제")
+            waitFor("온라인 목록")
+        } finally {
+            users.setGallery(id, 1, 0)
+            users.clearRecord(id)
+            users.setTag("artist:local-only-test", 1, 0)
+            users.setTag("full color", 1, 0)
+        }
+    }
+
     @Test fun openOnlineAndReturnToLocal() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("online") == "true")
         fun waitFor(matcher: SemanticsMatcher) {

@@ -232,18 +232,19 @@ fun GalleryDialog(
             )
           }
           if (galleryRelatedEnabled) {
+            val retry = androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+            LaunchedEffect(dialogViewModel.selectedGallery?.gId, retry.intValue) {
+              dialogViewModel.selectedGallery?.let { dialogViewModel.loadRelated(it.gId) }
+            }
+            dialogViewModel.relatedError?.let { message ->
+              androidx.compose.material3.TextButton(onClick = { retry.intValue++ }) { Text("$message 다시 시도") }
+            }
             when {
-              dialogViewModel.previewLoading && dialogViewModel.relatedGalleries.isEmpty() -> {
+              dialogViewModel.relatedLoading && dialogViewModel.relatedGalleries.isEmpty() -> {
                 CircularProgressIndicator(modifier = Modifier.padding(bottom = 8.dp))
               }
 
-              dialogViewModel.previewError != null && dialogViewModel.relatedGalleries.isEmpty() -> {
-                Text(
-                  "관련된 갤러리를 가져오지 못했습니다.",
-                  modifier = Modifier.padding(bottom = 8.dp)
-                )
-              }
-
+              dialogViewModel.relatedError != null && dialogViewModel.relatedGalleries.isEmpty() -> Unit
               dialogViewModel.relatedGalleries.isEmpty() -> {
                 Text(
                   "관련된 갤러리가 없습니다",

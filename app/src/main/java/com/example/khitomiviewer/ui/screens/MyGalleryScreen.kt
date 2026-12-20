@@ -34,11 +34,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.example.khitomiviewer.Screen
-import com.example.khitomiviewer.ui.GalleryListBrief
-import com.example.khitomiviewer.ui.GalleryListExtended
-import com.example.khitomiviewer.ui.GalleryListGrid
+import com.example.khitomiviewer.ui.SavedGalleryList
+import com.example.khitomiviewer.repository.online.Shelf
 import com.example.khitomiviewer.ui.GalleryListUiSelect
-import com.example.khitomiviewer.ui.Pagination
 import com.example.khitomiviewer.viewmodel.AppViewModel
 import com.example.khitomiviewer.viewmodel.GalleryViewModelKeys
 import com.example.khitomiviewer.viewmodel.ProvideGalleryViewModelKey
@@ -72,12 +70,7 @@ fun MyGalleryScreen(
     coroutineScope.launch { verticalScrollState.scrollTo(0) }
   }
 
-  LaunchedEffect(page, galleryLikeStatusOrder) {
-    galleryViewModel.getLikeGalleries(page, galleryLikeStatusOrder)
-  }
-
   LaunchedEffect(Unit) {
-    galleryViewModel.setMaxPageLikeGalleries()
     // 볼륨 키 가로채기 활성화
     appViewModel.isPaginationActive.value = true
     // 볼륨 키 이벤트 구독
@@ -134,24 +127,14 @@ fun MyGalleryScreen(
       shape = RoundedCornerShape(12.dp),
       contentPadding = PaddingValues(2.dp)
     ) {
-      Text("목록에 없는 gid 추가")
+      Text("gid로 좋아요 추가")
     }
     GalleryListUiSelect()
-    Pagination(false, page, galleryViewModel.maxPage, onPageMove)
-    if (galleryListUi == "Extended")
-      GalleryListExtended(navController, isTagDialogOpen, isGalleryDialogOpen)
-    else if (galleryListUi == "Brief")
-      GalleryListBrief(navController, isGalleryDialogOpen, isGalleryDetailDialogOpen)
-    else
-      GalleryListGrid(isGalleryDialogOpen, isGalleryDetailDialogOpen)
-    Pagination(true, page, galleryViewModel.maxPage, onPageMove)
+    SavedGalleryList(navController, isTagDialogOpen, isGalleryDialogOpen, isGalleryDetailDialogOpen,
+        Shelf.LIKED, page, galleryLikeStatusOrder, galleryListUi, onPageMove)
   }
   if (showMissingGidDialog) {
     MissingGalleryImportDialog(
-      onImported = {
-        galleryViewModel.getLikeGalleries(page, galleryLikeStatusOrder)
-        galleryViewModel.setMaxPageLikeGalleries()
-      },
       onDismiss = { showMissingGidDialog = false }
     )
   }
@@ -160,7 +143,6 @@ fun MyGalleryScreen(
 
 @Composable
 private fun MissingGalleryImportDialog(
-  onImported: () -> Unit,
   onDismiss: () -> Unit
 ) {
   val galleryViewModel = activityGalleryViewModel(GalleryViewModelKeys.MY_GALLERY)
@@ -187,7 +169,6 @@ private fun MissingGalleryImportDialog(
             val result = galleryViewModel.importMissingGalleryAsLiked(gId)
             message = result.message
             loading = false
-            if (result.saved) onImported()
           }
         }
       ) {
@@ -199,10 +180,10 @@ private fun MissingGalleryImportDialog(
         Text("닫기")
       }
     },
-    title = { Text("목록에 없는 gid") },
+    title = { Text("gid로 좋아요") },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("이 앱이 수집한 한국어 작품은 이미 목록에 있습니다. 거기에 없는 작품의 gid만 입력하세요. 저장하면 좋아요가 됩니다.")
+        Text("갤러리 번호를 입력하면 온라인에서 확인한 뒤 좋아요에 추가합니다.")
         OutlinedTextField(
           value = gidText,
           onValueChange = { value -> gidText = value.filter { it.isDigit() } },

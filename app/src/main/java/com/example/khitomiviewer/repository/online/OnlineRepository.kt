@@ -66,9 +66,12 @@ class OnlineRepository internal constructor(
     suspend fun withThumbnails(info: GalleryInfo, refresh: Boolean = false): GalleryFullInfo {
         val id = info.id.toInt()
         require(id > 0)
-        val urls = load("galleryblock/$id.html", 60, refresh, ::parseThumbnails)
+        val urls = thumbnails(id, refresh)
         return GalleryFullInfo(info, urls.first(), urls.getOrElse(1) { urls.first() })
     }
+
+    internal suspend fun thumbnails(id: Int, refresh: Boolean = false) =
+        load("galleryblock/$id.html", 60, refresh, ::parseThumbnails)
 
     private suspend fun <T> load(
         path: String, ttlMinutes: Long, refresh: Boolean, decode: (ByteArray) -> T

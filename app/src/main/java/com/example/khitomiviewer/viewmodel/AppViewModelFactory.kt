@@ -24,19 +24,19 @@ class AppViewModelFactory(
         )
 
       modelClass.isAssignableFrom(GalleryViewModel::class.java) ->
-        GalleryViewModel(repos.gallery, repos.hitomi, repos.prefs, repos.hitomiSync)
+        GalleryViewModel(repos.gallery, repos.hitomi, repos.prefs, repos.library)
 
       modelClass.isAssignableFrom(HitomiViewModel::class.java) ->
         HitomiViewModel(repos.hitomi)
 
       modelClass.isAssignableFrom(ViewMangaViewModel::class.java) ->
-        ViewMangaViewModel(repos.gallery, repos.hitomi, repos.prefs)
+        ViewMangaViewModel(repos.gallery, repos.online, repos.prefs)
 
       modelClass.isAssignableFrom(TagViewModel::class.java) ->
-        TagViewModel(repos.tag)
+        TagViewModel(repos.library)
 
       modelClass.isAssignableFrom(DialogViewModel::class.java) ->
-        DialogViewModel(repos.gallery, repos.tag, repos.hitomi)
+        DialogViewModel(repos.gallery, repos.tag, repos.library)
 
       modelClass.isAssignableFrom(SearchViewModel::class.java) ->
         SearchViewModel(repos.tag)

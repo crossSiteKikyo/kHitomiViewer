@@ -16,7 +16,8 @@ import kotlinx.coroutines.flow.Flow
 @Entity(tableName = "migration_marker")
 data class MigrationMarker(@PrimaryKey val version: Int = 1)
 
-data class GalleryState(val gId: Long, val likeStatus: Int, val lastReadAt: Long, val lastReadPage: Int)
+data class GalleryState(val gId: Long, val likeStatus: Int, val lastReadAt: Long, val lastReadPage: Int,
+                        val likeStatusChangedAt: Long = 0)
 
 @Dao
 interface UserDao {
@@ -67,10 +68,10 @@ interface UserDao {
 
     @Query("""
         SELECT p.gId, p.likeStatus, IFNULL(h.lastReadAt, 0) AS lastReadAt,
-               IFNULL(h.lastReadPage, 0) AS lastReadPage
+               IFNULL(h.lastReadPage, 0) AS lastReadPage, p.likeStatusChangedAt
         FROM gallery_preference p LEFT JOIN reading_history h ON h.gId = p.gId
         UNION ALL
-        SELECT h.gId, 1, h.lastReadAt, h.lastReadPage FROM reading_history h
+        SELECT h.gId, 1, h.lastReadAt, h.lastReadPage, 0 FROM reading_history h
         WHERE NOT EXISTS (SELECT 1 FROM gallery_preference p WHERE p.gId = h.gId)
     """)
     fun observeGalleries(): Flow<List<GalleryState>>
