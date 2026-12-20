@@ -149,6 +149,17 @@ class OnlineRepositoryTest {
                 assertTrue(both.isNotEmpty())
                 assertTrue(repo.info(both.first()).tagNames().containsAll(tags))
                 println("AND candidates=${both.size}")
+                val empty = OnlineSearch()
+                val subscriptions = repo.feedIndex(FeedMode.SUBSCRIPTIONS, RankPeriod.WEEK, empty, tags.toSet(), false)
+                assertEquals(0, subscriptions.failedTags)
+                assertTrue(subscriptions.ids.toSet().containsAll(both.toList()))
+                assertTrue(repo.info(subscriptions.ids.first()).tagNames().any { it in tags })
+                for (period in RankPeriod.entries) {
+                    val ranking = repo.feedIndex(FeedMode.RANKING, period, empty, emptySet(), false)
+                    assertTrue(ranking.ids.isNotEmpty())
+                    assertEquals(repo.popularIds(period).first(), ranking.ids.first())
+                    println("${period.key}=${ranking.ids.size}")
+                }
             } finally {
                 api.hitomiClient.close()
             }

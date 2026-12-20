@@ -30,7 +30,7 @@ class OnlineRepository internal constructor(
     maxRequests: Int = 20,
     private val fetch: suspend (String) -> ByteArray
 ) {
-    internal constructor(client: HttpClient, directory: File) : this(OnlineCache(directory), fetch = { path ->
+    internal constructor(client: HttpClient, directory: File) : this(OnlineCache(directory), maxRequests = 40, fetch = { path ->
         val response = client.get("https://ltn.gold-usergeneratedcontent.net/$path")
         if (response.status.value != 200) throw OnlineHttpException(response.status.value)
         response.bodyAsBytes()
@@ -41,6 +41,9 @@ class OnlineRepository internal constructor(
 
     suspend fun koreanIds(refresh: Boolean = false): IntArray =
         load("n/index-korean.nozomi", 5, refresh, ::parseIds)
+
+    suspend fun popularIds(period: RankPeriod, refresh: Boolean = false): IntArray =
+        load("popular/${period.key}-korean.nozomi", 5, refresh, ::parseIds)
 
     suspend fun tagIds(tagName: String, refresh: Boolean = false): IntArray =
         load(tagPath(tagName), 30, refresh, ::parseIds)

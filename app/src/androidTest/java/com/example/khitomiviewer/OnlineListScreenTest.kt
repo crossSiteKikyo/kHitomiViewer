@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.AndroidJUnitRunner
+import com.example.khitomiviewer.repository.AppRepositories
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -57,7 +58,31 @@ class OnlineListScreenTest {
         rule.onNodeWithText("검색").performClick()
         waitFor(hasText(" AND "))
         rule.waitUntil(45000) { size() > 0 }
+        rule.onNodeWithText("랭킹").performClick()
+        waitFor(hasText("주간") and isSelected())
+        rule.waitUntil(45000) { size() > 0 }
+        rule.onNodeWithText(" AND ").assertExists()
         rule.onNodeWithText("전체 해제").performClick()
+        rule.onNodeWithText("일간").performClick()
+        rule.onNodeWithText("월간").performClick()
+        rule.onNodeWithText("연간").performClick()
+        waitFor(hasText("연간") and isSelected())
+        rule.waitUntil(45000) { size() >= 20 }
+        val users = AppRepositories.get(rule.activity).users
+        if (InstrumentationRegistry.getArguments().getString("subscriptions") == "true") {
+            check(users.export().tags.isEmpty()) { "Use an isolated emulator with no personal tags" }
+            rule.onNodeWithText("구독").performClick()
+            waitFor(hasText("태그를 길게 눌러", substring = true))
+            try {
+                users.setTag("full color", 2, 1L)
+                waitFor(hasText("좋아요 태그 1개", substring = true))
+                rule.waitUntil(45000) { size() >= 20 }
+            } finally {
+                users.setTag("full color", 1, 0L)
+            }
+            waitFor(hasText("태그를 길게 눌러", substring = true))
+        }
+        rule.onNodeWithText("최신순").performClick()
         rule.waitUntil(45000) { size() >= 20 }
         rule.onNodeWithText("기존 목록").performClick()
         waitFor(hasText("온라인"))

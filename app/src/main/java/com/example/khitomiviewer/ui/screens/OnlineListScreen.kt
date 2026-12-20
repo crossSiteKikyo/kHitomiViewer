@@ -26,6 +26,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.example.khitomiviewer.Screen
 import com.example.khitomiviewer.repository.online.OnlineSearch
+import com.example.khitomiviewer.repository.online.FeedMode
+import com.example.khitomiviewer.repository.online.RankPeriod
 import com.example.khitomiviewer.room.entity.Tag
 import com.example.khitomiviewer.ui.OnlineSearchDialog
 import com.example.khitomiviewer.ui.tag.ONLINE_TAG
@@ -72,10 +74,11 @@ fun OnlineListScreen(
             model.submit(model.search.copy(tags = model.search.tags + tag))
         }
     }
-    var previousSearch by remember { mutableStateOf(model.search) }
-    LaunchedEffect(model.search) {
-        if (previousSearch != model.search) list.scrollToItem(0)
-        previousSearch = model.search
+    val selection = Triple(model.mode, model.period, model.search)
+    var previousSelection by remember { mutableStateOf(selection) }
+    LaunchedEffect(selection) {
+        if (previousSelection != selection) list.scrollToItem(0)
+        previousSelection = selection
     }
 
     DisposableEffect(lifecycle, model) {
@@ -130,6 +133,29 @@ fun OnlineListScreen(
                     Icon(Icons.Default.Refresh, "온라인 목록 새로고침")
                 }
             }
+            PrimaryTabRow(selectedTabIndex = model.mode.ordinal) {
+                FeedMode.entries.forEach { mode ->
+                    Tab(selected = model.mode == mode, onClick = { model.select(mode) },
+                        text = { Text(mode.label) })
+                }
+            }
+            if (model.mode == FeedMode.RANKING) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    RankPeriod.entries.forEach { period ->
+                        FilterChip(selected = model.period == period,
+                            onClick = { model.select(FeedMode.RANKING, period) },
+                            label = { Text(period.label) })
+                    }
+                }
+            }
+            if (model.mode == FeedMode.SUBSCRIPTIONS && model.failedTags > 0) {
+                TextButton(onClick = {
+                    scope.launch { list.scrollToItem(0) }
+                    model.retrySubscriptions()
+                }, enabled = !model.loading) {
+                    Text("구독 태그 ${model.likedCount}개 중 ${model.failedTags}개 조회 실패 · 다시 시도")
+                }
+            }
             if (model.search.active) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 8.dp)) {
@@ -159,6 +185,11 @@ fun OnlineListScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     item(key = "controls") {
+                        if (model.mode == FeedMode.SUBSCRIPTIONS) {
+                            Text("좋아요 태그 ${model.likedCount}개 · 싫어요와 모든 유형 포함",
+                                Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                style = MaterialTheme.typography.bodySmall)
+                        }
                         GalleryListUiSelect()
                         val four = model.firstFourMs?.let { "${it}ms" } ?: "—"
                         val twenty = model.firstTwentyMs?.let { "${it}ms" } ?: "—"
@@ -191,6 +222,9 @@ fun OnlineListScreen(
                                     Text(model.error.orEmpty())
                                     TextButton(onClick = model::retry) { Text("다시 시도") }
                                 }
+                                model.end && model.mode == FeedMode.SUBSCRIPTIONS && model.likedCount == 0 ->
+                                    Text("태그를 길게 눌러 좋아요를 설정하면 구독할 수 있어요.")
+                                model.end && model.failedTags > 0 -> Text("조회에 성공한 구독 결과만 표시했습니다.")
                                 model.end -> Text(if (rows.isEmpty()) "표시할 갤러리가 없습니다" else "마지막 갤러리입니다")
                                 model.loading || !model.ready -> if (!model.refreshing) CircularProgressIndicator()
                                 else -> TextButton(onClick = model::more) { Text("더 불러오기") }

@@ -7,6 +7,10 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.khitomiviewer.repository.online.FeedPreferences
+import com.example.khitomiviewer.repository.online.FeedIndex
+import com.example.khitomiviewer.repository.online.FeedMode
+import com.example.khitomiviewer.repository.online.RankPeriod
+import com.example.khitomiviewer.repository.online.SubscriptionUnavailable
 import com.example.khitomiviewer.repository.online.OnlineFeed
 import com.example.khitomiviewer.repository.online.OnlineHttpException
 import com.example.khitomiviewer.repository.online.OnlineSearch
@@ -19,6 +23,22 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
+    var mode by mutableStateOf(FeedMode.LATEST)
+        private set
+    var period by mutableStateOf(RankPeriod.WEEK)
+        private set
+    var failedTags by mutableStateOf(0)
+        private set
+    var likedCount by mutableStateOf(0)
+        private set
+
+    fun select(next: FeedMode, nextPeriod: RankPeriod = period) {
+        if (mode == next && period == nextPeriod) return
+        mode = next
+        period = nextPeriod
+        restart()
+    }
+
     var search by mutableStateOf(OnlineSearch())
         private set
 
@@ -38,6 +58,7 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
 
     private fun restart() {
         request?.cancel()
+        failedTags = 0
         ids = null
         rows = emptyList()
         end = false
@@ -81,15 +102,20 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
         watcher = viewModelScope.launch {
             try {
                 feed.preferences.collect { next ->
-                    val old = preferences
+                    val old = preferences?.forMode(mode)
                     preferences = next
-                    if (old?.types != next.types || ids == null ||
-                        search.names.any { (old.tags[it]?.likeStatus == 0) != (next.tags[it]?.likeStatus == 0) }
+                    likedCount = next.liked.size
+                    val current = next.forMode(mode)
+                    if (old?.types != current.types || ids == null ||
+                        (current.subscription && old.liked != current.liked) ||
+                        (!current.subscription && search.names.any {
+                            (old.tags[it]?.likeStatus == 0) != (next.tags[it]?.likeStatus == 0)
+                        })
                     ) {
                         restart()
                         return@collect
                     }
-                    rows = rows.mapNotNull(next::applyTo)
+                    rows = rows.mapNotNull(current::applyTo)
                     if (rows.size < 20 && !end && error == null && !manualNext) {
                         more()
                     }
@@ -112,6 +138,8 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
 
     fun refresh() = load(replace = true, force = true)
 
+    fun retrySubscriptions() = load(replace = true)
+
     fun retry() {
         if (watcher?.isActive != true) {
             error = null
@@ -129,7 +157,7 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
 
     private fun load(replace: Boolean = false, force: Boolean = false) {
         if (paused) return
-        val prefs = preferences ?: return
+        val prefs = preferences?.forMode(mode) ?: return
         val query = search
         request?.cancel()
         loading = true
@@ -138,11 +166,13 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
         request = viewModelScope.launch {
             try {
                 val begin = SystemClock.elapsedRealtime()
-                val index = when {
-                    prefs.types.isEmpty() || query.names.any { prefs.tags[it]?.likeStatus == 0 } -> intArrayOf()
-                    replace -> feed.index(query, force)
-                    else -> ids ?: return@launch
+                val result = when {
+                    !replace -> null
+                    prefs.types.isEmpty() || (!prefs.subscription && query.names.any { prefs.tags[it]?.likeStatus == 0 }) ->
+                        FeedIndex(intArrayOf())
+                    else -> feed.index(mode, period, query, prefs, force)
                 }
+                val index = result?.ids ?: ids ?: return@launch
                 var position = if (replace) 0 else cursor
                 var reset = replace
                 var added = 0
@@ -154,6 +184,7 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
                     val batch = feed.batch(index.copyOfRange(position, until), prefs, force, query)
                     ensureActive()
                     if (reset) {
+                        failedTags = result?.failedTags ?: 0
                         ids = index
                         rows = emptyList()
                         firstFourMs = null
@@ -161,7 +192,7 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
                         started = begin
                         reset = false
                     }
-                    val current = preferences ?: return@launch
+                    val current = preferences?.forMode(mode) ?: return@launch
                     val visible = batch.mapNotNull(current::applyTo)
                     rows = rows + visible
                     added += visible.size
@@ -178,9 +209,10 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
             } catch (e: Exception) {
                 ensureActive()
                 failedRefresh = force
-                error = when ((e as? OnlineHttpException)?.status) {
+                error = if (e is SubscriptionUnavailable) "구독 태그를 모두 불러오지 못했습니다."
+                else when ((e as? OnlineHttpException)?.status) {
                     429 -> "요청이 많습니다. 잠시 후 다시 시도하세요."
-                    404, 410 -> "한국어 태그 인덱스를 찾지 못했습니다. 태그 이름을 확인하세요."
+                    404, 410 -> "한국어 목록 인덱스를 찾지 못했습니다."
                     else -> "온라인 목록을 불러오지 못했습니다."
                 }
             } finally {

@@ -9,16 +9,17 @@ import kotlinx.coroutines.withContext
 
 data class OnlineSearch(val tags: List<Tag> = emptyList(), val title: String = "") {
     val names = tags.map { it.name }.toSet()
+    internal val indexedNames = names - missingFields
     val active get() = names.isNotEmpty() || title.isNotBlank()
 }
 
 // These labels describe absent metadata. They have no corresponding CDN index.
-private val missingFields = setOf("artist:null", "group:null", "parody:null")
+internal val missingFields = setOf("artist:null", "group:null", "parody:null")
 
 internal suspend fun OnlineRepository.searchIds(
     search: OnlineSearch, refresh: Boolean
 ): IntArray = withContext(Dispatchers.Default) {
-    val keys = search.names - missingFields
+    val keys = search.indexedNames
     if (keys.isEmpty()) return@withContext koreanIds(refresh).distinct().sortedDescending().toIntArray()
 
     // Every tag index is already scoped to Korean. Start with the smallest candidate set.

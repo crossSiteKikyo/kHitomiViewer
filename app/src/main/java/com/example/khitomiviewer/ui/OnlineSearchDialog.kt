@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.khitomiviewer.repository.online.OnlineSearch
+import com.example.khitomiviewer.repository.online.FeedMode
 import com.example.khitomiviewer.room.entity.Tag
 import com.example.khitomiviewer.ui.tag.FilteredTag
 import com.example.khitomiviewer.viewmodel.OnlineListViewModel
@@ -108,8 +109,10 @@ internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, dis
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { if (keyword.isEmpty()) submit() })
                     )
-                    Text("유형 · 변경 즉시 적용", style = MaterialTheme.typography.labelLarge)
-                    SelectType()
+                    if (model.mode != FeedMode.SUBSCRIPTIONS) {
+                        Text("유형 · 변경 즉시 적용", style = MaterialTheme.typography.labelLarge)
+                        SelectType()
+                    }
                     Spacer(Modifier.height(12.dp))
                 }
             }

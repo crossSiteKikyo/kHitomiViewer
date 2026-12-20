@@ -19,16 +19,27 @@ import kotlinx.coroutines.withContext
 internal data class FeedPreferences(
     val galleries: Map<Long, GalleryState>,
     val tags: Map<String, Tag>,
-    val types: Map<String, Long>
+    val types: Map<String, Long>,
+    val allTypes: Map<String, Long> = types,
+    val subscription: Boolean = false
 ) {
+    val liked = tags.filterValues { it.likeStatus == 2 }.keys
+
+    fun forMode(mode: FeedMode) = if (mode == FeedMode.SUBSCRIPTIONS)
+        copy(types = allTypes, subscription = true) else this
+
+    fun acceptsGallery(id: Long) = subscription || galleries[id]?.likeStatus != 0
+
+    fun acceptsTags(names: List<String>) = if (subscription) names.any { it in liked }
+        else names.none { tags[it]?.likeStatus == 0 }
+
     fun applyTo(row: GalleryFullDto): GalleryFullDto? {
         val state = galleries[row.gId]
-        if (state?.likeStatus == 0 || row.typeName !in types) return null
+        if (!acceptsGallery(row.gId) || row.typeName !in types || !acceptsTags(row.tags.map { it.name })) return null
         val updated = row.tags.map { tag ->
             val pref = tags[tag.name]
             tag.copy(likeStatus = pref?.likeStatus ?: 1, likeStatusChangedAt = pref?.likeStatusChangedAt ?: 0L)
         }
-        if (updated.any { it.likeStatus == 0 }) return null
         return row.copy(
             tags = updated, likeStatus = state?.likeStatus ?: 1,
             lastReadAt = state?.lastReadAt ?: 0, lastReadPage = state?.lastReadPage ?: 0
@@ -56,14 +67,17 @@ class OnlineFeed internal constructor(
         users.tagStates.distinctUntilChanged(),
         prefs.typeIdList.distinctUntilChanged()
     ) { galleries, tags, enabled ->
+        val types = db.typeDao().findAll().associate { it.name to it.typeId }
         FeedPreferences(
             galleries.associateBy { it.gId },
             tags.associate { it.name to Tag(name = it.name, likeStatus = it.likeStatus, likeStatusChangedAt = it.likeStatusChangedAt) },
-            db.typeDao().findAll().filter { it.typeId in enabled }.associate { it.name to it.typeId }
+            types.filterValues { it in enabled }, types
         )
     }.flowOn(Dispatchers.IO)
 
-    internal suspend fun index(search: OnlineSearch, refresh: Boolean) = online.searchIds(search, refresh)
+    internal suspend fun index(
+        mode: FeedMode, period: RankPeriod, search: OnlineSearch, prefs: FeedPreferences, refresh: Boolean
+    ) = online.feedIndex(mode, period, search, prefs.liked, refresh)
 
     internal suspend fun suggestions(keyword: String, selected: List<Tag>) = withContext(Dispatchers.IO) {
         db.tagDao().findByKeyword("%$keyword%", selected.map { it.tagId }, 15)
@@ -86,7 +100,7 @@ internal suspend fun fetchRows(
     online: OnlineRepository, ids: IntArray, preferences: FeedPreferences, refresh: Boolean,
     search: OnlineSearch = OnlineSearch()
 ): List<GalleryFullDto> = coroutineScope {
-    ids.filter { preferences.galleries[it.toLong()]?.likeStatus != 0 }.map { id ->
+    ids.filter { preferences.acceptsGallery(it.toLong()) }.map { id ->
         async {
             try {
                 val info = online.info(id, refresh)
@@ -94,7 +108,7 @@ internal suspend fun fetchRows(
                 if (!info.title.contains(search.title, ignoreCase = true)) return@async null
                 val names = info.tagNames()
                 if (!names.containsAll(search.names)) return@async null
-                if (names.any { preferences.tags[it]?.likeStatus == 0 }) return@async null
+                if (!preferences.acceptsTags(names)) return@async null
                 val full = online.withThumbnails(info, refresh)
                 val user = preferences.galleries[id.toLong()]
                 GalleryFullDto(
