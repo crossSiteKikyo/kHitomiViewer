@@ -17,6 +17,16 @@ class FeedIndexTest {
 
     private val query = OnlineSearch(listOf(Tag(name = "first"), Tag(name = "second")))
 
+    @Test fun directGalleryIdNeedsNoIndexAndRespectsRankingMembership() = runBlocking {
+        val repo = OnlineRepository(OnlineCache(folder.root)) { path ->
+            assertEquals("popular/week-korean.nozomi", path)
+            ids(5, 2, 1)
+        }
+        val direct = OnlineSearch(gid = 8)
+        assertArrayEquals(intArrayOf(8), repo.searchIds(direct, false))
+        assertTrue(repo.feedIndex(FeedMode.RANKING, RankPeriod.WEEK, direct, emptySet(), false).ids.isEmpty())
+    }
+
     @Test fun rankPreservesFirstOccurrenceAndAppliesIntersection() = runBlocking {
         val repo = OnlineRepository(OnlineCache(folder.root)) { path ->
             when (path) {

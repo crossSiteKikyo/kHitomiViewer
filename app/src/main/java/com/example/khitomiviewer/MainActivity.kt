@@ -1,6 +1,14 @@
 package com.example.khitomiviewer
 
 import android.os.Bundle
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Alignment
+import com.example.khitomiviewer.repository.AppRepositories
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
@@ -37,14 +45,11 @@ import com.example.khitomiviewer.ui.screens.DatabaseExportImportSettingScreen
 import com.example.khitomiviewer.ui.screens.DislikeGalleryScreen
 import com.example.khitomiviewer.ui.screens.DislikeTagScreen
 import com.example.khitomiviewer.ui.screens.HelpScreen
-import com.example.khitomiviewer.ui.screens.ListScreen
 import com.example.khitomiviewer.ui.screens.SettingScreen
 import com.example.khitomiviewer.ui.screens.MenuScreen
 import com.example.khitomiviewer.ui.screens.OnlineListScreen
 import com.example.khitomiviewer.ui.screens.MyGalleryScreen
 import com.example.khitomiviewer.ui.screens.MyTagScreen
-import com.example.khitomiviewer.ui.screens.RankScreen
-import com.example.khitomiviewer.ui.screens.SubscriptionScreen
 import com.example.khitomiviewer.ui.screens.ViewMangaScreen
 import com.example.khitomiviewer.ui.BottomBar
 import com.example.khitomiviewer.ui.FloatingActionButton
@@ -53,7 +58,6 @@ import com.example.khitomiviewer.ui.GalleryDialog
 import com.example.khitomiviewer.ui.TagDialog
 import com.example.khitomiviewer.ui.UIEventHandler
 import com.example.khitomiviewer.ui.VerticalScrollBar
-import com.example.khitomiviewer.ui.screens.CrawlingScreen
 import com.example.khitomiviewer.ui.screens.RecordScreen
 import com.example.khitomiviewer.ui.theme.KHitomiViewerTheme
 import com.example.khitomiviewer.viewmodel.AppViewModel
@@ -63,7 +67,6 @@ import com.example.khitomiviewer.viewmodel.LocalGalleryViewModelKey
 import com.example.khitomiviewer.viewmodel.LocalTagViewModelKey
 import com.example.khitomiviewer.viewmodel.TagViewModelKeys
 import com.example.khitomiviewer.viewmodel.VolumeKeyEvent
-import java.net.URLDecoder
 
 class MainActivity : ComponentActivity() {
   private val appViewModelFactory by lazy { AppViewModelFactory(application) }
@@ -96,15 +99,38 @@ class MainActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    enableEdgeToEdge()
     setContent {
-      enableEdgeToEdge()
-      appViewModel.checkLatestVersionAtAppStart()
+      val ready = remember { mutableStateOf<Boolean?>(null) }
+      LaunchedEffect(ready.value) {
+        if (ready.value == null) {
+          ready.value = try {
+            withContext(Dispatchers.IO) { AppRepositories.get(application).users.prepare() }
+            true
+          } catch (e: CancellationException) {
+            throw e
+          } catch (e: Exception) {
+            android.util.Log.e("UserStore", "사용자 데이터 초기화 실패", e)
+            false
+          }
+        }
+      }
 
       val isDark by appViewModel.isDarkMode.collectAsState(initial = false)
       KHitomiViewerTheme(
         darkTheme = isDark
       ) {
-        MainApp()
+        if (ready.value == true) {
+          MainApp()
+          LaunchedEffect(Unit) { appViewModel.checkLatestVersionAtAppStart() }
+        } else {
+          Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (ready.value == null) Text("사용자 데이터를 확인하고 있어요.")
+            else TextButton(onClick = { ready.value = null }) {
+              Text("사용자 데이터를 열지 못했습니다. 다시 시도")
+            }
+          }
+        }
       }
     }
   }
@@ -147,7 +173,7 @@ fun MainApp() {
           .fillMaxSize()
       ) {
         NavHost(
-          navController = navController, startDestination = "ListScreen",
+          navController = navController, startDestination = Screen.Online.route,
           enterTransition = {
             slideIntoContainer(
               AnimatedContentTransitionScope.SlideDirection.Left,
@@ -173,39 +199,6 @@ fun MainApp() {
             )
           },
         ) {
-          composable(
-            Screen.List.route,
-            arguments = listOf(
-              navArgument("page") {
-                type = NavType.LongType
-                defaultValue = 1L
-              },
-              navArgument("tagIdList") {
-                type = NavType.LongArrayType
-                nullable = true
-              },
-              navArgument("titleKeyword") {
-                type = NavType.StringType
-                defaultValue = ""
-              },
-              navArgument("gId") {
-                type = NavType.LongType
-                defaultValue = 0L
-              },
-            )
-          ) { bse ->
-            ListScreen(
-              navController,
-              verticalScrollState,
-              isTagDialogOpen,
-              isGalleryDialogOpen,
-              isGalleryDetailDialogOpen,
-              bse.arguments?.getLong("page") ?: 1L,
-              bse.arguments?.getLongArray("tagIdList"),
-              URLDecoder.decode(bse.arguments?.getString("titleKeyword"), "utf-8"),
-              bse.arguments?.getLong("gId")
-            )
-          }
           composable(
             Screen.MyGallery.route,
             arguments = listOf(
@@ -271,23 +264,6 @@ fun MainApp() {
             )
           }
           composable(
-            Screen.Subscription.route,
-            arguments = listOf(
-              navArgument("page") {
-                type = NavType.LongType
-                defaultValue = 1L
-              })
-          ) { bse ->
-            SubscriptionScreen(
-              navController,
-              verticalScrollState,
-              isTagDialogOpen,
-              isGalleryDialogOpen,
-              isGalleryDetailDialogOpen,
-              bse.arguments?.getLong("page") ?: 1L
-            )
-          }
-          composable(
             Screen.Record.route,
             arguments = listOf(
               navArgument("page") {
@@ -302,44 +278,6 @@ fun MainApp() {
               isGalleryDialogOpen,
               isGalleryDetailDialogOpen,
               bse.arguments?.getLong("page") ?: 1L
-            )
-          }
-          composable(
-            Screen.Rank.route,
-            arguments = listOf(
-              navArgument("page") {
-                type = NavType.LongType
-                defaultValue = 1L
-              },
-              navArgument("period") {
-                type = NavType.StringType
-                defaultValue = "week"
-              },
-              navArgument("tagIdList") {
-                type = NavType.LongArrayType
-                nullable = true
-              },
-              navArgument("titleKeyword") {
-                type = NavType.StringType
-                defaultValue = ""
-              },
-              navArgument("gId") {
-                type = NavType.LongType
-                defaultValue = 0L
-              },
-            )
-          ) { bse ->
-            RankScreen(
-              navController,
-              verticalScrollState,
-              isTagDialogOpen,
-              isGalleryDialogOpen,
-              isGalleryDetailDialogOpen,
-              bse.arguments?.getLong("page") ?: 1L,
-              bse.arguments?.getString("period") ?: "week",
-              bse.arguments?.getLongArray("tagIdList"),
-              URLDecoder.decode(bse.arguments?.getString("titleKeyword"), "utf-8"),
-              bse.arguments?.getLong("gId")
             )
           }
           composable(
@@ -366,11 +304,6 @@ fun MainApp() {
           }
           composable(Screen.Setting.route) {
             SettingScreen(
-              verticalScrollState
-            )
-          }
-          composable(Screen.Crawling.route) {
-            CrawlingScreen(
               verticalScrollState
             )
           }

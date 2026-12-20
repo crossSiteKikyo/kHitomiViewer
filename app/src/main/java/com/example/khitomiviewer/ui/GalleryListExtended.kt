@@ -84,26 +84,6 @@ import java.util.Locale
 import kotlin.math.abs
 
 @Composable
-fun GalleryListExtended(
-  navController: NavHostController,
-  isTagDialogOpen: MutableState<Boolean>,
-  isGalleryDialogOpen: MutableState<Boolean>
-) {
-  val galleryViewModel = activityGalleryViewModel()
-  val galleries by remember { derivedStateOf { galleryViewModel.galleries } }
-
-  if (galleries.isEmpty())
-    Text("결과가 없습니다", style = TextStyle(fontSize = 50.sp))
-  else {
-    for (g in galleries) {
-      GalleryExtendedCard(g, navController, isTagDialogOpen, isGalleryDialogOpen)
-    }
-
-  }
-}
-
-
-@Composable
 fun GalleryExtendedCard(
   g: GalleryFullDto,
   navController: NavHostController,

@@ -27,7 +27,8 @@ internal suspend fun OnlineRepository.feedIndex(
     if (mode == FeedMode.LATEST) return@withContext FeedIndex(searchIds(search, refresh))
     if (mode == FeedMode.SUBSCRIPTIONS && liked.isEmpty()) return@withContext FeedIndex(intArrayOf())
 
-    val filter = if (search.indexedNames.isEmpty()) null else async { searchIds(search, refresh).toHashSet() }
+    val filter = if (search.indexedNames.isEmpty() && search.gid == null) null
+        else async { searchIds(search, refresh).toHashSet() }
     val base = when {
         mode == FeedMode.RANKING -> FeedIndex(popularIds(period, refresh).distinct().toIntArray())
         // A missing-field subscription needs the full candidate list and metadata verification.

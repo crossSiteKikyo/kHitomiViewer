@@ -23,7 +23,6 @@ import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -76,11 +75,6 @@ fun MenuScreen(
         )
 
         Text("kHitomiViewer 버전: ${appViewModel.currentVersion}", color = Color.Gray)
-
-        MenuRow(onClick = { navController.navigate(Screen.Online.route) }) {
-            Icon(Screen.Online.icon, null)
-            Text("온라인 목록 (실험)")
-        }
 
         MenuRow(onClick = {
             val intent = Intent(
@@ -141,24 +135,10 @@ fun MenuScreen(
         }
 
         MenuRow(onClick = {
-            navController.navigate(Screen.Crawling.route)
-        }) {
-            Icon(Icons.Outlined.SmartToy, null)
-            Text("크롤링")
-        }
-
-        MenuRow(onClick = {
             navController.navigate(Screen.DatabaseExportImport.route)
         }) {
             Icon(Icons.Outlined.ImportExport, null)
             Text("내보내기/불러오기")
-        }
-
-        MenuRow(onClick = {
-            appViewModel.vacuumDataBase()
-        }) {
-            Icon(Icons.Outlined.Refresh, null)
-            Text("데이터베이스 용량 최적화")
         }
 
         MenuRow(onClick = {

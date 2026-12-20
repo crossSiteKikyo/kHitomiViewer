@@ -12,28 +12,25 @@ ksp {
   arg("room.schemaLocation", "$projectDir/schemas")
 }
 
-/**
- * 업데이트 때 해야할 것.
- * 1. versionName 올리기, versionCode올리기
- * 2. assets/database/khitomi-db 새거로 교체. Device Explorer의 data/data/com.example.khitomiviewer/databases에 있다.
- * 3. room/DatabaseProvider에서 db새로운 날짜로 교체
- * 4. Build - Generate Signed App Bundle or APK 에서 release빌드
- * */
-
 android {
   namespace = "com.example.khitomiviewer"
   compileSdk = 35
+
+  // Older checkouts may still have an untracked catalog under assets/database.
+  androidResources {
+    ignoreAssetsPatterns.add("database")
+    ignoreAssetsPatterns.add("khitomi-db*")
+  }
 
   defaultConfig {
     applicationId = "com.example.khitomiviewer"
     minSdk = 26
     targetSdk = 35
-    // db를 asset에서 불러오는 방식으로 2.0.0이 된다.
     // 2.0.0 - 3, 2.1.0 - 7, 2.2.0 - 12, 2.3.0 - 13, 2.4.0 - 15, 2.5.0 - 17, 2.6.0 - 18, 2.7.0 - 20, 2.8.0 - 30, 2.9.0 - 35, 2.10.0 - 36, 2.11.0 - 39
     versionName = "2.11.6"
     versionCode = 45
 
-    testInstrumentationRunner = "com.example.khitomiviewer.ViewerTestRunner"
+    testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
   buildTypes {
@@ -104,6 +101,4 @@ dependencies {
   implementation("androidx.compose.material:material-icons-extended")
   // Preferences DataStore
   implementation("androidx.datastore:datastore-preferences:1.2.1")
-  // 백그라운드 크롤링
-  implementation("androidx.work:work-runtime-ktx:2.10.1")
 }

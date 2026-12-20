@@ -61,7 +61,7 @@ internal suspend fun OnlineRepository.libraryItem(
             emptyList()
         }
         val names = info.tagNames()
-        val typeId = listOf("doujinshi", "manga", "artistcg", "gamecg", "imageset").indexOf(info.type) + 1L
+        val typeId = onlineTypes[info.type] ?: 0L
         LibraryItem(state, GalleryFullDto(
             id, info.title, thumbs.firstOrNull().orEmpty(), thumbs.getOrNull(1) ?: thumbs.firstOrNull().orEmpty(),
             info.date, info.files.size, state.likeStatus, typeId, info.type, state.lastReadAt, state.lastReadPage,
@@ -82,7 +82,7 @@ class OnlineLibrary internal constructor(
     private fun translated(tags: List<Tag>): List<Tag> {
         val local = tags.map { it.name }.distinct().chunked(500).flatMap(labels).associateBy { it.name }
         return tags.map { tag ->
-            local[tag.name]?.let { tag.copy(tagId = it.tagId, koreanName = it.koreanName) } ?: tag
+            local[tag.name]?.let { tag.copy(koreanName = it.koreanName) } ?: tag
         }
     }
 

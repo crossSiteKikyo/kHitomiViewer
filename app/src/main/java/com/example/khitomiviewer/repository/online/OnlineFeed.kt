@@ -3,7 +3,6 @@ package com.example.khitomiviewer.repository.online
 import com.example.khitomiviewer.PreferenceManager
 import com.example.khitomiviewer.json.GalleryInfo
 import com.example.khitomiviewer.room.GalleryFullDto
-import com.example.khitomiviewer.room.KHitomiDatabase
 import com.example.khitomiviewer.room.GalleryState
 import com.example.khitomiviewer.repository.UserStore
 import com.example.khitomiviewer.room.entity.Tag
@@ -55,10 +54,12 @@ internal fun GalleryInfo.tagNames(): List<String> = buildList {
     tags?.forEach { add(it.toTagString()) }
 }.distinct()
 
-/** Room supplies local preferences, tag labels and IDs for the existing dialogs only. */
+internal val onlineTypes = listOf("doujinshi", "manga", "artistcg", "gamecg", "imageset")
+    .mapIndexed { index, name -> name to index + 1L }.toMap()
+
 class OnlineFeed internal constructor(
     private val online: OnlineRepository,
-    private val db: KHitomiDatabase,
+    private val dictionary: () -> TagDictionary,
     prefs: PreferenceManager,
     users: UserStore
 ) {
@@ -67,7 +68,7 @@ class OnlineFeed internal constructor(
         users.tagStates.distinctUntilChanged(),
         prefs.typeIdList.distinctUntilChanged()
     ) { galleries, tags, enabled ->
-        val types = db.typeDao().findAll().associate { it.name to it.typeId }
+        val types = onlineTypes
         FeedPreferences(
             galleries.associateBy { it.gId },
             tags.associate { it.name to Tag(name = it.name, likeStatus = it.likeStatus, likeStatusChangedAt = it.likeStatusChangedAt) },
@@ -80,17 +81,16 @@ class OnlineFeed internal constructor(
     ) = online.feedIndex(mode, period, search, prefs.liked, refresh)
 
     internal suspend fun suggestions(keyword: String, selected: List<Tag>) = withContext(Dispatchers.IO) {
-        db.tagDao().findByKeyword("%$keyword%", selected.map { it.tagId }, 15)
+        dictionary().search(keyword, selected.map { it.name }.toSet())
     }
 
     internal suspend fun batch(
         ids: IntArray, preferences: FeedPreferences, refresh: Boolean, search: OnlineSearch
     ): List<GalleryFullDto> = withContext(Dispatchers.IO) {
         val rows = fetchRows(online, ids, preferences, refresh, search)
-        val names = rows.flatMap { row -> row.tags.map { it.name } }.distinct()
-        val local = names.chunked(500).flatMap { db.tagDao().byNames(it) }.associateBy { it.name }
+        val labels = dictionary()
         rows.map { row ->
-            row.copy(tags = row.tags.map { local[it.name] ?: it })
+            row.copy(tags = row.tags.map { it.copy(koreanName = labels.tag(it.name).koreanName) })
         }
     }
 }

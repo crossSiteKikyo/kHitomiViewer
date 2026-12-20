@@ -61,7 +61,6 @@ import com.example.khitomiviewer.viewmodel.AppViewModel
 import com.example.khitomiviewer.viewmodel.DialogViewModel
 import com.example.khitomiviewer.viewmodel.GalleryPreviewFile
 import com.example.khitomiviewer.viewmodel.HitomiViewModel
-import com.example.khitomiviewer.viewmodel.activityGalleryViewModelOrNull
 
 private const val PreviewPageSize = 9
 
@@ -75,7 +74,6 @@ fun GalleryDialog(
   // 전역 viewModel
   val activity = LocalActivity.current as ComponentActivity
   val dialogViewModel: DialogViewModel = viewModel(activity)
-  val galleryViewModel = activityGalleryViewModelOrNull()
   val hitomiViewModel: HitomiViewModel = viewModel(activity)
   val appViewModel: AppViewModel = viewModel(activity)
   val isAvifFormat by appViewModel.isAvifFormat.collectAsState(false)
@@ -184,7 +182,7 @@ fun GalleryDialog(
                 enabled = dialogViewModel.selectedGallery?.likeStatus != 0,
                 onClick = {
                   isGalleryDialogOpen.value = false
-                  dialogViewModel.changeGalleryLike(0) { galleryViewModel?.galleryReLoading() }
+                  dialogViewModel.changeGalleryLike(0)
                 },
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
               ) {
@@ -195,7 +193,7 @@ fun GalleryDialog(
                 enabled = dialogViewModel.selectedGallery?.likeStatus != 1,
                 onClick = {
                   isGalleryDialogOpen.value = false
-                  dialogViewModel.changeGalleryLike(1) { galleryViewModel?.galleryReLoading() }
+                  dialogViewModel.changeGalleryLike(1)
                 },
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
               ) {
@@ -205,7 +203,7 @@ fun GalleryDialog(
                 enabled = dialogViewModel.selectedGallery?.likeStatus != 2,
                 onClick = {
                   isGalleryDialogOpen.value = false
-                  dialogViewModel.changeGalleryLike(2) { galleryViewModel?.galleryReLoading() }
+                  dialogViewModel.changeGalleryLike(2)
                 },
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
               ) {

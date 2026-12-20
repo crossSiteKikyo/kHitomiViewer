@@ -17,29 +17,24 @@ class AppViewModelFactory(
       modelClass.isAssignableFrom(AppViewModel::class.java) ->
         AppViewModel(
           application,
-          repos.tag,
-          repos.gallery,
           repos.github,
           repos.prefs
         )
 
       modelClass.isAssignableFrom(GalleryViewModel::class.java) ->
-        GalleryViewModel(repos.gallery, repos.hitomi, repos.prefs, repos.library)
+        GalleryViewModel(repos.users, repos.prefs, repos.library)
 
       modelClass.isAssignableFrom(HitomiViewModel::class.java) ->
         HitomiViewModel(repos.hitomi)
 
       modelClass.isAssignableFrom(ViewMangaViewModel::class.java) ->
-        ViewMangaViewModel(repos.gallery, repos.online, repos.prefs)
+        ViewMangaViewModel(repos.users, repos.online, repos.prefs)
 
       modelClass.isAssignableFrom(TagViewModel::class.java) ->
         TagViewModel(repos.library)
 
       modelClass.isAssignableFrom(DialogViewModel::class.java) ->
-        DialogViewModel(repos.gallery, repos.tag, repos.library)
-
-      modelClass.isAssignableFrom(SearchViewModel::class.java) ->
-        SearchViewModel(repos.tag)
+        DialogViewModel(repos.users, repos.library)
 
       modelClass.isAssignableFrom(DataExportImportViewModel::class.java) ->
         DataExportImportViewModel(repos.backup)

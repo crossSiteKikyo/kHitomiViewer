@@ -7,14 +7,12 @@ import com.example.khitomiviewer.json.TagBrief
 import com.example.khitomiviewer.json.TagsAndGalleries
 
 class BackupRepository(
-    private val users: UserStore,
-    private val onChanged: () -> Unit
+    private val users: UserStore
 ) {
     fun exportTagsAndGalleries(): TagsAndGalleries = users.export()
 
     fun updateLikeDislikeInfo(data: TagsAndGalleries) {
         users.merge(data)
-        onChanged()
     }
 
     fun importPupilBackupInfo(pupilBackup: PupilBackup) {

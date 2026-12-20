@@ -26,7 +26,6 @@ import java.io.File
 import java.time.ZoneId
 
 
-// 원래 크롤링 중에 데이터 export import가 안되게 했는데 해당 로직 삭제함
 class DataExportImportViewModel(
     private val backupRepository: BackupRepository
 ) : ViewModel() {

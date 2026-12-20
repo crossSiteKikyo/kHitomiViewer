@@ -1,22 +1,13 @@
 package com.example.khitomiviewer
 
-import android.app.Application
 import androidx.compose.ui.test.*
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.runner.AndroidJUnitRunner
 import com.example.khitomiviewer.repository.AppRepositories
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
-
-// The application normally starts a full sync at launch. Keep instrumentation isolated.
-class ViewerTestRunner : AndroidJUnitRunner() {
-    override fun callApplicationOnCreate(app: Application) {
-        if (app !is KHitomiViewerApp) super.callApplicationOnCreate(app)
-    }
-}
 
 class OnlineListScreenTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
@@ -39,7 +30,7 @@ class OnlineListScreenTest {
             users.setGallery(id, 2, 100)
             users.read(id, 7)
             users.setTag("artist:local-only-test", 0, 200)
-            waitFor("온라인")
+            waitFor("온라인 목록")
             rule.onNodeWithContentDescription("좋아요한 갤러리들").performClick()
             waitFor("gid $id · 마지막 7페이지")
             waitFor("좋아요 해제")
@@ -68,13 +59,11 @@ class OnlineListScreenTest {
         }
     }
 
-    @Test fun openOnlineAndReturnToLocal() {
+    @Test fun defaultOnlineAndKoreanSearch() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("online") == "true")
         fun waitFor(matcher: SemanticsMatcher) {
             rule.waitUntil(45000) { rule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
         }
-        waitFor(hasText("온라인"))
-        rule.onNodeWithText("온라인").performClick()
         waitFor(hasText("온라인 목록"))
         if (rule.onAllNodes(hasText("확장") and isEnabled()).fetchSemanticsNodes().isNotEmpty()) {
             rule.onNodeWithText("확장").performClick()
@@ -94,9 +83,9 @@ class OnlineListScreenTest {
         waitFor(hasContentDescription("thumbnail"))
         rule.onNodeWithContentDescription("온라인 검색").performClick()
         val field = rule.onAllNodes(hasSetTextAction())[0]
-        for (keyword in listOf("full color", "female:glasses")) {
+        for ((keyword, canonical) in listOf("풀 컬러" to "full color", "여성:안경" to "female:glasses")) {
             field.performTextReplacement(keyword)
-            val option = hasText(keyword, substring = true) and hasClickAction() and
+            val option = hasText(canonical, substring = true) and hasClickAction() and
                 !hasSetTextAction() and !hasText("직접 추가", substring = true)
             waitFor(option)
             rule.onAllNodes(option)[0].performClick()
@@ -131,7 +120,6 @@ class OnlineListScreenTest {
         }
         rule.onNodeWithText("최신순").performClick()
         rule.waitUntil(45000) { size() >= 20 }
-        rule.onNodeWithText("기존 목록").performClick()
-        waitFor(hasText("온라인"))
+        rule.onNodeWithText("기존 목록").assertDoesNotExist()
     }
 }

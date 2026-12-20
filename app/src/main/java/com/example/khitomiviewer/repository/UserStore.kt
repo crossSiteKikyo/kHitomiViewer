@@ -4,18 +4,15 @@ import com.example.khitomiviewer.json.GalleryBrief
 import com.example.khitomiviewer.json.GalleryRecordBrief
 import com.example.khitomiviewer.json.TagBrief
 import com.example.khitomiviewer.json.TagsAndGalleries
-import com.example.khitomiviewer.room.KHitomiDatabase
 import com.example.khitomiviewer.room.GalleryFullDto
 import com.example.khitomiviewer.room.MigrationMarker
 import com.example.khitomiviewer.room.UserDatabase
 import kotlinx.coroutines.flow.onStart
 import java.util.concurrent.Callable
 
-// Called on IO. Serialize changes and the transitional catalog mirror in the same order.
-class UserStore(private val db: UserDatabase, private val catalog: KHitomiDatabase) {
+// The migration marker and user data are committed together before legacy cleanup.
+class UserStore(private val db: UserDatabase, private val legacy: LegacyCatalog? = null) {
     private val dao = db.users()
-    private val galleries = catalog.galleryDao()
-    private val tags = catalog.tagDao()
     private var initialized = false
 
     val galleryStates = dao.observeGalleries().onStart { prepare() }
@@ -25,7 +22,7 @@ class UserStore(private val db: UserDatabase, private val catalog: KHitomiDataba
     fun prepare() {
         if (initialized) return
         if (!dao.migrated()) {
-            val original = catalogSnapshot()
+            val original = legacy?.read() ?: TagsAndGalleries(emptyList(), emptyList(), emptyList())
             db.runInTransaction {
                 if (!dao.migrated()) {
                     save(original)
@@ -34,18 +31,9 @@ class UserStore(private val db: UserDatabase, private val catalog: KHitomiDataba
                 }
             }
         }
+        legacy?.removeAfterMigration()
         initialized = true
     }
-
-    private fun catalogSnapshot() = catalog.runInTransaction(Callable {
-        TagsAndGalleries(
-            galleries.preferences().sortedBy { it.gId },
-            tags.findLikeOrDislike().sortedByDescending { it.likeStatusChangedAt }
-                .distinctBy { it.name }.map { TagBrief(it.name, it.likeStatus, it.likeStatusChangedAt) }
-                .sortedBy { it.name },
-            galleries.history().sortedBy { it.gId }
-        )
-    })
 
     private fun snapshot() = TagsAndGalleries(dao.galleries(), dao.tags().sortedBy { it.name }, dao.history())
 
@@ -61,7 +49,6 @@ class UserStore(private val db: UserDatabase, private val catalog: KHitomiDataba
         val checked = data.validated()
         prepare()
         db.runInTransaction { save(checked) }
-        mirror(checked)
     }
 
     private fun save(data: TagsAndGalleries) {
@@ -111,60 +98,12 @@ class UserStore(private val db: UserDatabase, private val catalog: KHitomiDataba
             page ?: old?.lastReadPage ?: 0
         )
         dao.putHistory(listOf(record))
-        galleries.updateRecord(id, record.lastReadAt, record.lastReadPage)
     }
 
     @Synchronized
     fun clearRecord(id: Long) {
         prepare()
         dao.clearHistory(id)
-        galleries.updateRecord(id, 0, 0)
-    }
-
-    // Re-apply user state if a previously missing item arrives during a crawl.
-    @Synchronized
-    fun onGalleryAdded(id: Long) {
-        prepare()
-        dao.gallery(id)?.let { galleries.updateGalleryLike(id, it.likeStatus, it.likeStatusChangedAt) }
-        dao.record(id)?.let { galleries.updateRecord(id, it.lastReadAt, it.lastReadPage) }
-    }
-
-    @Synchronized
-    fun onTagAdded(name: String) {
-        prepare()
-        dao.tag(name)?.let { tags.updateTagLikeByName(name, it.likeStatus, it.likeStatusChangedAt) }
-    }
-
-    // Repair an interrupted mirror on startup. Never copy catalog changes back over user data.
-    @Synchronized
-    fun reconcile() {
-        val source = export()
-        val old = catalogSnapshot()
-        val existing = old.galleries.associateBy { it.gId }
-        val existingTags = old.tags.associateBy { it.name }
-        val history = old.galleryRecords.orEmpty().associateBy { it.gId }
-        val changes = source.galleries.filter { existing[it.gId] != it } +
-            (existing.keys - source.galleries.map { it.gId }.toSet()).map { GalleryBrief(it, 1) }
-        val tagChanges = source.tags.filter { existingTags[it.name] != it } +
-            (existingTags.keys - source.tags.map { it.name }.toSet()).map { TagBrief(it, 1) }
-        val records = source.galleryRecords.orEmpty()
-        val recordChanges = records.filter { history[it.gId] != it } +
-            (history.keys - records.map { it.gId }.toSet()).map { GalleryRecordBrief(it, 0, 0) }
-        mirror(TagsAndGalleries(changes, tagChanges, recordChanges))
-    }
-
-    private fun mirror(data: TagsAndGalleries) {
-        catalog.runInTransaction {
-            data.galleries.forEach { galleries.updateGalleryLike(it.gId, it.likeStatus, it.likeStatusChangedAt) }
-            data.galleryRecords?.forEach { galleries.updateRecord(it.gId, it.lastReadAt, it.lastReadPage) }
-            val byName = data.tags.associateBy { it.name }
-            byName.keys.chunked(500).forEach { names ->
-                for (local in tags.byNames(names)) {
-                    val tag = byName.getValue(local.name)
-                    tags.updateTagLike(local.tagId, tag.likeStatus, tag.likeStatusChangedAt)
-                }
-            }
-        }
     }
 }
 

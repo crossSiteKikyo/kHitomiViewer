@@ -68,7 +68,7 @@ fun SettingScreen(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.SpaceBetween
     ) {
-      Text("볼륨키로 페이지 이동")
+      Text("보관함·뷰어에서 볼륨키로 페이지 이동")
       Switch(
         checked = isVolumePaging,
         onCheckedChange = { appViewModel.toggleVolumeKeyPaging(it) }
@@ -138,7 +138,7 @@ fun SettingScreen(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
       ) {
-        Text("한번에 로드할 갤러리 수")
+        Text("보관함·기록의 페이지당 갤러리 수")
         Text("$pageSize 개", color = Color.Gray)
       }
       DropdownMenu(

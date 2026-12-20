@@ -25,11 +25,9 @@ fun BottomBar(navController: NavHostController, verticalScrollState: ScrollState
     val coroutineScope = rememberCoroutineScope()
 
     val navigationTabList = listOf(
+        Screen.Online,
         Screen.MyGallery,
         Screen.MyTag,
-        Screen.Subscription,
-        Screen.List,
-        Screen.Rank,
         Screen.Menu
     )
     // 현재 내비게이션 상태를 관찰 (selectedItem 변수 대신 사용)
@@ -54,14 +52,13 @@ fun BottomBar(navController: NavHostController, verticalScrollState: ScrollState
                         when (screen) {
                             is Screen.MyGallery -> screen.createRoute()
                             is Screen.MyTag -> screen.createRoute()
-                            is Screen.Subscription -> screen.createRoute()
-                            is Screen.List -> screen.createRoute()
-                            is Screen.Rank -> screen.createRoute()
                             else -> screen.route
                         }
 
                     if (!isSelected) {
-                        navController.navigate(targetRoute)
+                        if (screen == Screen.Online) {
+                            navController.popBackStack(Screen.Online.route, inclusive = false)
+                        } else navController.navigate(targetRoute)
                         coroutineScope.launch { verticalScrollState.scrollTo(0) }
                     }
                 }

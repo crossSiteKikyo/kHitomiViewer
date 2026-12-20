@@ -25,23 +25,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.khitomiviewer.viewmodel.AppViewModel
 import com.example.khitomiviewer.viewmodel.DialogViewModel
-import com.example.khitomiviewer.viewmodel.SearchViewModel
-import com.example.khitomiviewer.viewmodel.activityGalleryViewModelOrNull
 
 @Composable
 fun TagDialog(isTagDialogOpen: MutableState<Boolean>) {
   // 전역 viewModel
   val activity = LocalActivity.current as ComponentActivity
   val dialogViewModel: DialogViewModel = viewModel(activity)
-  val galleryViewModel = activityGalleryViewModelOrNull()
-  val searchViewModel: SearchViewModel = viewModel(activity)
 
   fun changeStatus(status: Int) {
     isTagDialogOpen.value = false
-    dialogViewModel.changeTagLike(status) {
-      galleryViewModel?.galleryReLoading()
-      searchViewModel.currentSearchTagsReLoading()
-    }
+    dialogViewModel.changeTagLike(status)
   }
 
   // 다이얼로그

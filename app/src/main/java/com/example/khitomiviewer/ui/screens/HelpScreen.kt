@@ -42,7 +42,8 @@ fun HelpScreen(verticalScrollState: ScrollState) {
         .padding(5.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp)
   ) {
-    HelpCard("캐시와 데이터베이스", "앱 용량이 너무 커질시 캐시(임시파일)를 삭제하세요. 데이터베이스(데이터)는 절대 삭제하면 안됩니다.")
+    HelpCard("온라인 목록과 검색", "최신순·구독·랭킹에서 돋보기를 누르고 한글이나 원어로 태그를 찾으세요. 여러 태그를 고르면 모두 포함된 작품만 표시됩니다. 제목 일부와 갤러리 번호로도 검색할 수 있습니다.")
+    HelpCard("캐시와 사용자 데이터", "갤러리 정보는 온라인에서 가져옵니다. 캐시를 지워도 좋아요·싫어요와 열람 기록은 남습니다. 앱을 삭제하거나 저장 공간을 초기화하기 전에는 메뉴의 내보내기/불러오기에서 백업하세요.")
     HelpCard(
       "webp포맷과 avif포맷",
       "hitomi는 모든 이미지를 webp포맷과 avif포맷으로 지원합니다. avif포맷은 webp포맷보다 압축률이 높아 30%정도 데이터를 절약 할 수 있습니다. " +

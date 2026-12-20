@@ -6,7 +6,6 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -38,20 +37,6 @@ class PreferenceManager(private val context: Context) {
     val VIEW_METHOD = stringPreferencesKey("view_method")
     val GALLERY_LIKE_STATUS_ORDER = stringPreferencesKey("gallery_like_status_order")
     val TAG_LIKE_STATUS_ORDER = stringPreferencesKey("tag_like_status_order")
-    val BACKGROUND_CRAWL_ENABLED = booleanPreferencesKey("background_crawl_enabled")
-    val BACKGROUND_CRAWL_WIFI_ONLY = booleanPreferencesKey("background_crawl_wifi_only")
-    val BACKGROUND_CRAWL_INTERVAL_HOURS = intPreferencesKey("background_crawl_interval_hours")
-    val LAST_CRAWL_MISSED_GALLERIES = longPreferencesKey("last_crawl_missed_galleries")
-    val KOREAN_CRAWL_WATERMARK = longPreferencesKey("korean_crawl_watermark_gid")
-    val LAST_DELETE_DELETED_GALLERY = longPreferencesKey("last_delete_deleted_gallery")
-    val LAST_SYNC_GALLERY_TAG_1000 = longPreferencesKey("last_sync_gallery_tag_1000")
-    val LAST_SYNC_GALLERY_TAG_2000 = longPreferencesKey("last_sync_gallery_tag_2000")
-    val LAST_SYNC_GALLERY_TAG_3000 = longPreferencesKey("last_sync_gallery_tag_3000")
-    val LAST_SYNC_GALLERY_TAG_4000 = longPreferencesKey("last_sync_gallery_tag_4000")
-    val LAST_SYNC_GALLERY_TAG_5000 = longPreferencesKey("last_sync_gallery_tag_5000")
-    val LAST_SYNC_GALLERY_TAG_6000 = longPreferencesKey("last_sync_gallery_tag_6000")
-    val LAST_SYNC_GALLERY_TAG_7000 = longPreferencesKey("last_sync_gallery_tag_7000")
-    val LAST_SYNC_GALLERY_TAG_8000 = longPreferencesKey("last_sync_gallery_tag_8000")
   }
 
   // 공통 읽기 로직
@@ -144,88 +129,6 @@ class PreferenceManager(private val context: Context) {
 
   suspend fun setTagLikeStatusOrder(order: String) =
     setPreference(Keys.TAG_LIKE_STATUS_ORDER, order)
-
-  val backgroundCrawlEnabled: Flow<Boolean> =
-    getPreference(Keys.BACKGROUND_CRAWL_ENABLED, true)
-
-  suspend fun setBackgroundCrawlEnabled(enabled: Boolean) =
-    setPreference(Keys.BACKGROUND_CRAWL_ENABLED, enabled)
-
-  val backgroundCrawlWifiOnly: Flow<Boolean> =
-    getPreference(Keys.BACKGROUND_CRAWL_WIFI_ONLY, true)
-
-  suspend fun setBackgroundCrawlWifiOnly(wifiOnly: Boolean) =
-    setPreference(Keys.BACKGROUND_CRAWL_WIFI_ONLY, wifiOnly)
-
-  val backgroundCrawlIntervalHours: Flow<Int> =
-    getPreference(Keys.BACKGROUND_CRAWL_INTERVAL_HOURS, 8)
-
-  suspend fun setBackgroundCrawlIntervalHours(hours: Int) =
-    setPreference(Keys.BACKGROUND_CRAWL_INTERVAL_HOURS, hours)
-
-  // 한국어 신규 크롤이 저장한 가장 큰 gid. -1은 아직 초기화 전.
-  val koreanCrawlWatermark: Flow<Long> = getPreference(Keys.KOREAN_CRAWL_WATERMARK, -1L)
-  suspend fun updateKoreanCrawlWatermark(gId: Long) =
-    setPreference(Keys.KOREAN_CRAWL_WATERMARK, gId)
-
-  // 미처 크롤링 하지 못한 갤러리 크롤링 관련
-  val lastCrawlMissedGalleries: Flow<Long> = getPreference(Keys.LAST_CRAWL_MISSED_GALLERIES, 0L)
-  suspend fun updateLastCrawlMissedGalleries(time: Long) =
-    setPreference(Keys.LAST_CRAWL_MISSED_GALLERIES, time)
-
-  // 삭제된 갤러리 삭제 관련
-  val lastDeleteDeletedGallery: Flow<Long> = getPreference(Keys.LAST_DELETE_DELETED_GALLERY, 0L)
-  suspend fun updateLastDeleteDeletedGallery(time: Long) =
-    setPreference(Keys.LAST_DELETE_DELETED_GALLERY, time)
-
-  // 갤러리 태그 동기화 1000까지 관련
-  val lastSyncGalleryTag1000: Flow<Long> =
-    getPreference(Keys.LAST_SYNC_GALLERY_TAG_1000, 0L)
-
-  suspend fun updateLastSyncGalleryTag1000(time: Long) =
-    setPreference(Keys.LAST_SYNC_GALLERY_TAG_1000, time)
-
-  val lastSyncGalleryTag2000: Flow<Long> =
-    getPreference(Keys.LAST_SYNC_GALLERY_TAG_2000, 0L)
-
-  suspend fun updateLastSyncGalleryTag2000(time: Long) =
-    setPreference(Keys.LAST_SYNC_GALLERY_TAG_2000, time)
-
-  val lastSyncGalleryTag3000: Flow<Long> =
-    getPreference(Keys.LAST_SYNC_GALLERY_TAG_3000, 0L)
-
-  suspend fun updateLastSyncGalleryTag3000(time: Long) =
-    setPreference(Keys.LAST_SYNC_GALLERY_TAG_3000, time)
-
-  val lastSyncGalleryTag4000: Flow<Long> =
-    getPreference(Keys.LAST_SYNC_GALLERY_TAG_4000, 0L)
-
-  suspend fun updateLastSyncGalleryTag4000(time: Long) =
-    setPreference(Keys.LAST_SYNC_GALLERY_TAG_4000, time)
-
-  val lastSyncGalleryTag5000: Flow<Long> =
-    getPreference(Keys.LAST_SYNC_GALLERY_TAG_5000, 0L)
-
-  suspend fun updateLastSyncGalleryTag5000(time: Long) =
-    setPreference(Keys.LAST_SYNC_GALLERY_TAG_5000, time)
-
-  val lastSyncGalleryTag6000: Flow<Long> =
-    getPreference(Keys.LAST_SYNC_GALLERY_TAG_6000, 0L)
-
-  suspend fun updateLastSyncGalleryTag6000(time: Long) =
-    setPreference(Keys.LAST_SYNC_GALLERY_TAG_6000, time)
-
-  val lastSyncGalleryTag7000: Flow<Long> =
-    getPreference(Keys.LAST_SYNC_GALLERY_TAG_7000, 0L)
-
-  suspend fun updateLastSyncGalleryTag7000(time: Long) =
-    setPreference(Keys.LAST_SYNC_GALLERY_TAG_7000, time)
-
-  val lastSyncGalleryTag8000: Flow<Long> =
-    getPreference(Keys.LAST_SYNC_GALLERY_TAG_8000, 0L)
-
-  suspend fun updateLastSyncGalleryTag8000(time: Long) =
-    setPreference(Keys.LAST_SYNC_GALLERY_TAG_8000, time)
 
   // 보일 타입 ID들 관련
   val typeIdList: Flow<List<Long>> = getPreference(Keys.TYPE_ID_LIST, "[1,2,3,4,5]")

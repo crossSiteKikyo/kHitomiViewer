@@ -1,6 +1,7 @@
 package com.example.khitomiviewer.ui.screens
 
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -113,22 +114,26 @@ fun OnlineListScreen(
         model.refresh()
     }
 
+    val back: () -> Unit = {
+        when {
+            model.search.active -> model.submit(OnlineSearch())
+            model.mode != FeedMode.LATEST -> model.select(FeedMode.LATEST)
+            else -> nav.popBackStack()
+        }
+    }
+    BackHandler(enabled = !editing && (model.search.active || model.mode != FeedMode.LATEST), onBack = back)
+
     ProvideGalleryViewModelKey(GalleryViewModelKeys.ONLINE) {
         if (editing) OnlineSearchDialog(model, korean) { editing = false }
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { nav.popBackStack() }) {
+                if (nav.previousBackStackEntry != null || model.search.active || model.mode != FeedMode.LATEST) IconButton(onClick = back) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, "뒤로")
                 }
                 Text(Screen.Online.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 IconButton(onClick = { editing = true }) {
                     Icon(Icons.Default.Search, "온라인 검색")
                 }
-                TextButton(onClick = {
-                    if (nav.previousBackStackEntry?.destination?.route == Screen.List.route) {
-                        nav.popBackStack()
-                    } else nav.navigate(Screen.List.createRoute())
-                }) { Text("기존 목록") }
                 IconButton(onClick = refresh, enabled = !model.refreshing) {
                     Icon(Icons.Default.Refresh, "온라인 목록 새로고침")
                 }
@@ -160,6 +165,10 @@ fun OnlineListScreen(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 8.dp)) {
                         val query = model.search
+                        query.gid?.let { id ->
+                            InputChip(selected = true, onClick = { model.submit(query.copy(gid = null)) },
+                                label = { Text("gid $id ×") })
+                        }
                         query.tags.forEachIndexed { index, tag ->
                             if (index > 0) Text(" AND ", Modifier.align(Alignment.CenterVertically))
                             InputChip(selected = true,
@@ -191,14 +200,6 @@ fun OnlineListScreen(
                                 style = MaterialTheme.typography.bodySmall)
                         }
                         GalleryListUiSelect()
-                        val four = model.firstFourMs?.let { "${it}ms" } ?: "—"
-                        val twenty = model.firstTwentyMs?.let { "${it}ms" } ?: "—"
-                        Text(
-                            "목록 정보 · 첫 4건 $four · 20건 $twenty",
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                         if (model.error != null && rows.isNotEmpty()) {
                             TextButton(onClick = model::retry) { Text("${model.error} 다시 시도") }
                         }

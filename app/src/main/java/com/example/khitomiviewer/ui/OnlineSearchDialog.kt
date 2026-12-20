@@ -12,6 +12,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.horizontalScroll
+import com.example.khitomiviewer.repository.online.tagPrefixes
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -26,6 +29,8 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, dismiss: () -> Unit) {
     var title by remember { mutableStateOf(model.search.title) }
+    var gid by remember { mutableStateOf(model.search.gid?.toString().orEmpty()) }
+    val invalidId = gid.isNotEmpty() && (gid.toIntOrNull() ?: 0) <= 0
     var selected by remember { mutableStateOf(model.search.tags) }
     var input by remember { mutableStateOf("") }
     val keyword = input.trim()
@@ -49,7 +54,8 @@ internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, dis
     }
 
     fun submit() {
-        model.submit(OnlineSearch(selected, title.trim()))
+        if (invalidId || keyword.isNotEmpty()) return
+        model.submit(OnlineSearch(selected, title.trim(), gid.toIntOrNull()))
         dismiss()
     }
 
@@ -62,9 +68,10 @@ internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, dis
                     TextButton(onClick = {
                         selected = emptyList()
                         title = ""
+                        gid = ""
                         input = ""
                     }) { Text("초기화") }
-                    Button(onClick = ::submit, enabled = keyword.isEmpty()) { Text("검색") }
+                    Button(onClick = ::submit, enabled = keyword.isEmpty() && !invalidId) { Text("검색") }
                 }
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -76,7 +83,13 @@ internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, dis
                             matches?.singleOrNull()?.let(::add)
                         })
                     )
-                    if (keyword.isNotEmpty()) {
+                    if (keyword.isEmpty()) {
+                        Row(Modifier.horizontalScroll(rememberScrollState())) {
+                            for ((label, prefix) in tagPrefixes) {
+                                TextButton(onClick = { input = "$prefix:" }) { Text(label) }
+                            }
+                        }
+                    } else {
                         Text("목록에서 태그를 선택하세요", style = MaterialTheme.typography.bodySmall)
                         when {
                             failed -> Text("추천 태그를 불러오지 못했습니다.")
@@ -113,6 +126,12 @@ internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, dis
                         Text("유형 · 변경 즉시 적용", style = MaterialTheme.typography.labelLarge)
                         SelectType()
                     }
+                    OutlinedTextField(
+                        gid, { text -> gid = text.filter { it in '0'..'9' } }, Modifier.fillMaxWidth(),
+                        label = { Text("갤러리 번호 (gid)") }, singleLine = true, isError = invalidId,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { submit() })
+                    )
                     Spacer(Modifier.height(12.dp))
                 }
             }

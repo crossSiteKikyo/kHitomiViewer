@@ -65,7 +65,7 @@ import com.example.khitomiviewer.viewmodel.activityGalleryViewModel
 fun GalleryListGrid(
   isGalleryDialogOpen: MutableState<Boolean>,
   isGalleryDetailDialogOpen: MutableState<Boolean>,
-  galleries: List<GalleryFullDto> = activityGalleryViewModel().galleries,
+  galleries: List<GalleryFullDto>,
   columns: Int? = null
 ) {
   // 전역 viewModel들

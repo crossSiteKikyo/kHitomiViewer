@@ -2,18 +2,14 @@ package com.example.khitomiviewer.viewmodel
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.khitomiviewer.PreferenceManager
-import com.example.khitomiviewer.repository.GalleryRepository
-import com.example.khitomiviewer.repository.HitomiRepository
+import com.example.khitomiviewer.repository.UserStore
 import com.example.khitomiviewer.repository.online.OnlineLibrary
 import com.example.khitomiviewer.repository.online.lookupMessage
-import com.example.khitomiviewer.room.GalleryFullDto
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -26,8 +22,7 @@ data class LikedGalleryImportResult(
 )
 
 class GalleryViewModel(
-  private val galleryRepository: GalleryRepository,
-  private val hitomiRepository: HitomiRepository,
+  private val users: UserStore,
   private val prefManager: PreferenceManager,
   val library: OnlineLibrary
 ) : ViewModel() {
@@ -41,8 +36,6 @@ class GalleryViewModel(
 
   var maxPage by mutableLongStateOf(1)
 
-  var galleries by mutableStateOf<List<GalleryFullDto>>(emptyList())
-  var loading = mutableStateOf(true)
 
   var showTypeIdList: StateFlow<List<Long>> = prefManager.typeIdList.stateIn(
     scope = viewModelScope,
@@ -51,38 +44,8 @@ class GalleryViewModel(
   )
 
   fun resetGalleryRecord(gId: Long, onSaved: () -> Unit) = viewModelScope.launch(Dispatchers.IO) {
-    galleryRepository.resetGalleryRecord(gId)
-    galleryReLoading()
+    users.clearRecord(gId)
     onSaved()
-  }
-
-  fun findByGalleryIds(gIdList: List<Long>) = viewModelScope.launch(Dispatchers.IO) {
-    galleries = galleryRepository.findFullDtosByIds(gIdList)
-  }
-
-  fun getPopularFromHitomi(page: Long, period: String) = viewModelScope.launch(Dispatchers.IO) {
-    val popular = hitomiRepository.getPopularGidPage(page, period, pageSize.value)
-    popular.totalCount?.let { count -> updateMaxPage(count) }
-    findByGalleryIds(popular.gIds)
-  }
-
-  fun getPopularFilteredFromHitomi(
-    page: Long,
-    period: String,
-    tagIdList: LongArray?,
-    titleKeyword: String?
-  ) = viewModelScope.launch(Dispatchers.IO) {
-    val popularGids = hitomiRepository.getAllPopularGids(period)
-    val result = galleryRepository.findPopularFilteredPage(
-      popularGids,
-      page,
-      pageSize.value,
-      showTypeIdList.value,
-      tagIdList,
-      titleKeyword
-    )
-    updateMaxPage(result.totalCount)
-    galleries = result.galleries
   }
 
   suspend fun importMissingGalleryAsLiked(gId: Long): LikedGalleryImportResult {
@@ -92,8 +55,7 @@ class GalleryViewModel(
     return withContext(Dispatchers.IO) {
       try {
         val info = library.online.info(gId.toInt())
-        galleryRepository.updateGalleryLike(gId, 2, System.currentTimeMillis())
-        galleryRepository.clearMatchSetCache()
+        users.setGallery(gId, 2, System.currentTimeMillis())
         LikedGalleryImportResult(true, "좋아요로 저장했습니다.\n${info.title}")
       } catch (e: Exception) {
         LikedGalleryImportResult(
@@ -105,43 +67,8 @@ class GalleryViewModel(
   }
 
   fun clearPreference(id: Long) = viewModelScope.launch(Dispatchers.IO) {
-    galleryRepository.updateGalleryLike(id, 1, 0L)
+    users.setGallery(id, 1, 0L)
   }
-
-  fun getGalleriesWithLikedTags(page: Long) = viewModelScope.launch(Dispatchers.IO) {
-    galleries = galleryRepository.findGalleriesWithLikedTags(page, pageSize.value)
-  }
-
-  fun setMaxPageGalleriesWithLikedTags() = viewModelScope.launch(Dispatchers.IO) {
-    updateMaxPage(galleryRepository.countGalleriesWithLikedTags())
-  }
-
-  fun galleryReLoading() = viewModelScope.launch(Dispatchers.IO) {
-    if (galleries.isEmpty()) return@launch
-    delay(20)
-    val gIdList = galleries.map { g -> g.gId }
-    galleries = galleryRepository.findFullDtosByIds(gIdList)
-  }
-
-  fun setGalleryList(page: Long, tagIdList: LongArray?, titleKeyword: String?) {
-    viewModelScope.launch(Dispatchers.IO) {
-      galleries = galleryRepository.findByCondition(
-        page,
-        pageSize.value,
-        showTypeIdList.value,
-        tagIdList,
-        titleKeyword
-      )
-      loading.value = false
-    }
-  }
-
-  fun setMaxPage(tagIdList: LongArray?, titleKeyword: String?) =
-    viewModelScope.launch(Dispatchers.IO) {
-      updateMaxPage(
-        galleryRepository.countByCondition(showTypeIdList.value, tagIdList, titleKeyword)
-      )
-    }
 
   fun typeOnOff(typeId: Long, flag: Boolean) = viewModelScope.launch {
     if (flag) {
@@ -149,20 +76,14 @@ class GalleryViewModel(
         val newList = showTypeIdList.value.toMutableList()
         newList.add(typeId)
         prefManager.setTypeIdList(newList)
-        galleryRepository.clearMatchSetCache()
       }
     } else {
       if (typeId in showTypeIdList.value) {
         val newList = showTypeIdList.value.toMutableList()
         newList.remove(typeId)
         prefManager.setTypeIdList(newList)
-        galleryRepository.clearMatchSetCache()
       }
     }
   }
 
-  private fun updateMaxPage(count: Long) {
-    maxPage = count / pageSize.value + if (count % pageSize.value > 0) 1 else 0
-    if (maxPage == 0L) maxPage = 1
-  }
 }

@@ -1,6 +1,5 @@
 package com.example.khitomiviewer.viewmodel
 
-import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -46,7 +45,10 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
         val excluded = selected.map { it.name }.toSet()
         val local = feed.suggestions(keyword, selected)
         val extra = rows.asSequence().flatMap { it.tags } + preferences?.tags.orEmpty().values
-        return (local.asSequence() + extra.filter { it.name.contains(keyword, ignoreCase = true) })
+        val annotated = local.map { tag ->
+            preferences?.tags?.get(tag.name)?.copy(koreanName = tag.koreanName) ?: tag
+        }
+        return (annotated.asSequence() + extra.filter { it.name.contains(keyword, ignoreCase = true) })
             .filter { it.name !in excluded }.distinctBy { it.name }.take(15).toList()
     }
 
@@ -65,8 +67,6 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
         cursor = 0
         manualNext = false
         failedRefresh = false
-        firstFourMs = null
-        firstTwentyMs = null
         load(replace = true)
     }
 
@@ -80,10 +80,6 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
         private set
     var end by mutableStateOf(false)
         private set
-    var firstFourMs by mutableStateOf<Long?>(null)
-        private set
-    var firstTwentyMs by mutableStateOf<Long?>(null)
-        private set
 
     private var preferences: FeedPreferences? = null
     private var ids: IntArray? by mutableStateOf(null)
@@ -92,7 +88,6 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
     private var request: Job? = null
     private var watcher: Job? = null
     private var failedRefresh = false
-    private var started = 0L
     private var paused = true
     private var manualNext = false
 
@@ -165,7 +160,6 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
         error = null
         request = viewModelScope.launch {
             try {
-                val begin = SystemClock.elapsedRealtime()
                 val result = when {
                     !replace -> null
                     prefs.types.isEmpty() || (!prefs.subscription && query.names.any { prefs.tags[it]?.likeStatus == 0 }) ->
@@ -187,9 +181,6 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
                         failedTags = result?.failedTags ?: 0
                         ids = index
                         rows = emptyList()
-                        firstFourMs = null
-                        firstTwentyMs = null
-                        started = begin
                         reset = false
                     }
                     val current = preferences?.forMode(mode) ?: return@launch
@@ -199,9 +190,6 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
                     cursor = until
                     position = until
                     end = position == index.size || prefs.types.isEmpty()
-                    val elapsed = SystemClock.elapsedRealtime() - started
-                    if (rows.size >= 4 && firstFourMs == null) firstFourMs = elapsed
-                    if (rows.size >= 20 && firstTwentyMs == null) firstTwentyMs = elapsed
                 } while (position < limit && added < 20)
                 manualNext = added < 20 && !end
             } catch (e: CancellationException) {

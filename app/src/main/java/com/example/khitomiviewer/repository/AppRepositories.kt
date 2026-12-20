@@ -9,26 +9,23 @@ import com.example.khitomiviewer.api.HitomiApi
 import com.example.khitomiviewer.repository.online.OnlineRepository
 import com.example.khitomiviewer.repository.online.OnlineFeed
 import com.example.khitomiviewer.repository.online.OnlineLibrary
-import com.example.khitomiviewer.room.DatabaseProvider
-import com.example.khitomiviewer.room.KHitomiDatabase
+import com.example.khitomiviewer.repository.online.TagDictionary
 
 class AppRepositories internal constructor(
-    db: KHitomiDatabase,
+    context: Context,
     userDb: UserDatabase,
     hitomiApi: HitomiApi,
     githubApi: GithubApi,
     val prefs: PreferenceManager,
     val online: OnlineRepository
 ) {
-    val users = UserStore(userDb, db)
-    val gallery = GalleryRepository(db, users)
-    val onlineFeed = OnlineFeed(online, db, prefs, users)
-    val library = OnlineLibrary(online, users) { names -> db.tagDao().byNames(names) }
-    val tag = TagRepository(db, users)
-    val hitomi = HitomiRepository(db, hitomiApi, users)
-    val backup = BackupRepository(users, gallery::clearMatchSetCache)
+    private val dictionary by lazy { TagDictionary.load(context.assets) }
+    val users = UserStore(userDb, LegacyCatalog(context.getDatabasePath("khitomi-db")))
+    val onlineFeed = OnlineFeed(online, { dictionary }, prefs, users)
+    val library = OnlineLibrary(online, users) { names -> names.map { dictionary.tag(it) } }
+    val hitomi = HitomiRepository(hitomiApi)
+    val backup = BackupRepository(users)
     val github = GithubRepository(githubApi)
-    val hitomiSync = HitomiSync(gallery, hitomi, prefs)
 
     companion object {
         @Volatile
@@ -40,7 +37,7 @@ class AppRepositories internal constructor(
                 val appContext = context.applicationContext
                 val api = HitomiApi()
                 AppRepositories(
-                    DatabaseProvider.getDatabase(appContext),
+                    appContext,
                     Room.databaseBuilder(appContext, UserDatabase::class.java, "khitomi-user-db").build(),
                     api,
                     GithubApi(),

@@ -5,15 +5,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.khitomiviewer.repository.GalleryRepository
+import com.example.khitomiviewer.repository.UserStore
 import com.example.khitomiviewer.repository.online.OnlineLibrary
 import com.example.khitomiviewer.repository.online.lookupMessage
 import kotlinx.coroutines.Job
-import com.example.khitomiviewer.repository.TagRepository
 import com.example.khitomiviewer.room.GalleryFullDto
 import com.example.khitomiviewer.room.entity.Tag
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 data class GalleryPreviewFile(
@@ -24,8 +22,7 @@ data class GalleryPreviewFile(
 )
 
 class DialogViewModel(
-    private val galleryRepository: GalleryRepository,
-    private val tagRepository: TagRepository,
+    private val users: UserStore,
     private val library: OnlineLibrary
 ) : ViewModel() {
 
@@ -47,7 +44,7 @@ class DialogViewModel(
 
     fun galleryDetailReloading() = viewModelScope.launch(Dispatchers.IO) {
         val detail = selectedGalleryDetail.value ?: return@launch
-        val updated = galleryRepository.withUserState(detail)
+        val updated = users.withUserState(detail)
         if (selectedGalleryDetail.value === detail) selectedGalleryDetail.value = updated
     }
 
@@ -93,22 +90,19 @@ class DialogViewModel(
         }
     }
 
-    fun changeTagLike(like: Int, onSaved: () -> Unit) {
+    fun changeTagLike(like: Int) {
         val tag = selectedTag ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            tagRepository.updateTagLike(tag.name, like, if (like == 1) 0L else System.currentTimeMillis())
-            galleryRepository.clearMatchSetCache()
+            users.setTag(tag.name, like, if (like == 1) 0L else System.currentTimeMillis())
             galleryDetailReloading()
-            withContext(Dispatchers.Main) { onSaved() }
         }
     }
 
-    fun changeGalleryLike(like: Int, onSaved: () -> Unit) {
+    fun changeGalleryLike(like: Int) {
         val gId = selectedGallery?.gId ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            galleryRepository.updateGalleryLike(gId, like, if (like == 1) 0L else System.currentTimeMillis())
+            users.setGallery(gId, like, if (like == 1) 0L else System.currentTimeMillis())
             galleryDetailReloading()
-            withContext(Dispatchers.Main) { onSaved() }
         }
     }
 }

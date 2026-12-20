@@ -8,7 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.khitomiviewer.PreferenceManager
-import com.example.khitomiviewer.repository.GalleryRepository
+import com.example.khitomiviewer.repository.UserStore
 import com.example.khitomiviewer.repository.online.OnlineRepository
 import com.example.khitomiviewer.repository.online.lookupMessage
 import kotlinx.coroutines.withContext
@@ -18,7 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class ViewMangaViewModel(
-    private val galleryRepository: GalleryRepository,
+    private val users: UserStore,
     private val online: OnlineRepository,
     private val prefManager: PreferenceManager
 ) : ViewModel() {
@@ -67,8 +67,8 @@ class ViewMangaViewModel(
                 require(hashes.all { it.length >= 3 && it.takeLast(3).toIntOrNull(16) != null })
                 lastPage.intValue = writes.withLock {
                     withContext(Dispatchers.IO) {
-                        galleryRepository.updateLastReadAt(gId)
-                        galleryRepository.lastReadPage(gId).coerceIn(1, hashes.size)
+                        users.read(gId)
+                        users.lastPage(gId).coerceIn(1, hashes.size)
                     }
                 }
             }
@@ -81,11 +81,11 @@ class ViewMangaViewModel(
     }
 
     fun reloadLastPage(gId: Long) = viewModelScope.launch {
-        val page = writes.withLock { withContext(Dispatchers.IO) { galleryRepository.lastReadPage(gId) } }
+        val page = writes.withLock { withContext(Dispatchers.IO) { users.lastPage(gId) } }
         lastPage.intValue = page.coerceIn(1, imageHashes.size.coerceAtLeast(1))
     }
 
     fun updateLastPage(gId: Long, page: Int) = viewModelScope.launch {
-        writes.withLock { withContext(Dispatchers.IO) { galleryRepository.updateLastReadPage(gId, page) } }
+        writes.withLock { withContext(Dispatchers.IO) { users.read(gId, page) } }
     }
 }

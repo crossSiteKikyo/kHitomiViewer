@@ -8,15 +8,12 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.khitomiviewer.json.*
 import com.example.khitomiviewer.repository.BackupRepository
 import com.example.khitomiviewer.repository.UserStore
-import com.example.khitomiviewer.repository.GalleryRepository
+import com.example.khitomiviewer.repository.LegacyCatalog
 import com.example.khitomiviewer.repository.online.*
 import com.example.khitomiviewer.viewmodel.ViewMangaViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import com.example.khitomiviewer.room.KHitomiDatabase
 import com.example.khitomiviewer.room.UserDatabase
-import com.example.khitomiviewer.room.entity.Gallery
-import com.example.khitomiviewer.room.entity.Tag
 import com.example.khitomiviewer.viewmodel.DataExportImportViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -31,22 +28,30 @@ import java.io.ByteArrayOutputStream
 
 class UserStoreTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val catalog = Room.inMemoryDatabaseBuilder(context, KHitomiDatabase::class.java).build()
+    private val file = File(context.cacheDir, "legacy-test.db")
+    private val catalog = LegacyCatalog(file)
     private val db = Room.inMemoryDatabaseBuilder(context, UserDatabase::class.java).build()
     private val users = UserStore(db, catalog)
-    private val backup = BackupRepository(users) {}
+    private val backup = BackupRepository(users)
     private val json = DataExportImportViewModel(backup).json
-    private val item = Gallery(42, "Title", "", "", "", 1, 2, 100, 1, 200, 3)
+    private fun createLegacy() {
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { legacy ->
+            legacy.execSQL("CREATE TABLE gallery(gId INTEGER, likeStatus INTEGER, likeStatusChangedAt INTEGER, lastReadAt INTEGER, lastReadPage INTEGER)")
+            legacy.execSQL("INSERT INTO gallery VALUES (42, 2, 100, 200, 3)")
+            legacy.execSQL("CREATE TABLE tag(name TEXT, likeStatus INTEGER, likeStatusChangedAt INTEGER)")
+            legacy.execSQL("INSERT INTO tag VALUES ('artist:a', 0, 300), ('artist:a', 2, 100)")
+        }
+    }
 
     @After fun close() {
         db.close()
-        catalog.close()
+        SQLiteDatabase.deleteDatabase(file)
     }
 
-    @Test fun migrateOnceAndRecoverCatalog() = runBlocking {
-        catalog.galleryDao().insert(item)
-        catalog.tagDao().insert(Tag(name = "artist:a", likeStatus = 0, likeStatusChangedAt = 300))
+    @Test fun migrateOnceAndRemoveCatalog() {
+        createLegacy()
         users.prepare()
+        assertFalse(file.exists())
         val original = users.export()
         assertEquals(listOf(GalleryBrief(42, 2, 100)), original.galleries)
         assertEquals(listOf(TagBrief("artist:a", 0, 300)), original.tags)
@@ -54,16 +59,44 @@ class UserStoreTest {
         users.setGallery(42, 1, 0)
         users.setTag("artist:a", 2, 400)
         users.clearRecord(42)
-        catalog.galleryDao().updateGalleryLike(42, 2, 100)
-        catalog.galleryDao().updateRecord(42, 200, 3)
-        catalog.tagDao().updateTagLikeByName("artist:a", 0, 300)
+        createLegacy()
         val reopened = UserStore(db, catalog)
-        reopened.reconcile()
         assertTrue(reopened.export().galleries.isEmpty())
         assertEquals(0, reopened.lastPage(42))
-        assertEquals(1, catalog.galleryDao().findById(42).likeStatus)
-        assertEquals(0L, catalog.galleryDao().findById(42).lastReadAt)
-        assertEquals(2, catalog.tagDao().findByName("artist:a").likeStatus)
+        assertEquals(2, reopened.export().tags.single().likeStatus)
+        assertFalse(file.exists())
+    }
+
+    @Test fun freshInstallAndDictionary() {
+        assertTrue(users.export().galleries.isEmpty())
+        assertFalse(file.exists())
+        val dictionary = TagDictionary.load(context.assets)
+        assertEquals("full color", dictionary.search("풀 컬러", emptySet()).first().name)
+        assertTrue(dictionary.search("안경", emptySet()).any { it.name == "female:glasses" })
+        assertTrue(dictionary.search("오리지널", emptySet()).any { it.name == "parody:original" })
+        assertTrue(dictionary.search("FULL COLOR", setOf("full color")).none { it.name == "full color" })
+        assertTrue(dictionary.search("artist:", emptySet()).isNotEmpty())
+        assertEquals(dictionary.search("artist:", emptySet()), dictionary.search("작가:", emptySet()))
+    }
+
+    @Test fun preHistoryDatabasePreservesPreferences() {
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { legacy ->
+            legacy.execSQL("CREATE TABLE gallery(gId INTEGER, likeStatus INTEGER)")
+            legacy.execSQL("CREATE TABLE tag(name TEXT, likeStatus INTEGER)")
+            legacy.execSQL("INSERT INTO gallery VALUES (10, 0)")
+            legacy.execSQL("INSERT INTO tag VALUES ('artist:test', 2)")
+        }
+        val saved = users.export()
+        assertEquals(listOf(GalleryBrief(10, 0, 0)), saved.galleries)
+        assertEquals(listOf(TagBrief("artist:test", 2, 0)), saved.tags)
+        assertTrue(saved.galleryRecords.isNullOrEmpty())
+    }
+
+    @Test fun malformedCatalogStaysAvailableForRecovery() {
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { it.execSQL("CREATE TABLE unknown(id INTEGER)") }
+        assertTrue(runCatching { users.prepare() }.isFailure)
+        assertTrue(file.exists())
+        assertFalse(db.users().migrated())
     }
 
     @Test fun pupilAndVioletImportWithoutCatalog() = runBlocking {
@@ -122,7 +155,7 @@ class UserStoreTest {
             assertEquals(7, rows.last().row!!.lastReadPage)
             assertEquals(300L, library.galleries(Shelf.LIKED, "statusChangedAt", 1, 20)
                 .first().first.items.single().likeStatusChangedAt)
-            val viewer = ViewMangaViewModel(GalleryRepository(catalog, users), api, PreferenceManager(context))
+            val viewer = ViewMangaViewModel(users, api, PreferenceManager(context))
             withContext(Dispatchers.Main) { viewer.setGalleryImages(42) }
             assertEquals(2, viewer.lastPage.intValue)
             viewer.updateLastPage(42, 1).join()
@@ -139,14 +172,15 @@ class UserStoreTest {
     }
 
     @Test fun failedMigrationCanRetry() = runBlocking {
-        catalog.galleryDao().insert(item)
+        createLegacy()
         db.openHelper.writableDatabase.execSQL(
             "CREATE TRIGGER fail BEFORE INSERT ON reading_history BEGIN SELECT RAISE(ABORT, 'test'); END"
         )
         assertTrue(runCatching { users.prepare() }.isFailure)
         assertFalse(db.users().migrated())
         assertTrue(db.users().galleries().isEmpty())
-        assertEquals(item, catalog.galleryDao().findById(42))
+        assertTrue(file.exists())
+        assertEquals(42L, catalog.read().galleries.single().gId)
         db.openHelper.writableDatabase.execSQL("DROP TRIGGER fail")
         users.prepare()
         assertEquals(3, users.lastPage(42))
@@ -164,14 +198,6 @@ class UserStoreTest {
         assertEquals(0, users.galleryStates.first().single().likeStatus)
         assertEquals("artist:a", users.tagStates.first().single().name)
         assertEquals(0L, restored.tags.single().likeStatusChangedAt)
-        catalog.galleryDao().insert(item.copy(likeStatus = 1))
-        catalog.tagDao().insert(Tag(name = "artist:a"))
-        users.onGalleryAdded(42)
-        users.onTagAdded("artist:a")
-        assertEquals(0, catalog.galleryDao().findById(42).likeStatus)
-        assertEquals(7, catalog.galleryDao().findById(42).lastReadPage)
-        assertEquals(2, catalog.tagDao().findByName("artist:a").likeStatus)
-        catalog.galleryDao().delete(item)
         assertEquals(restored, users.export())
         assertTrue(runCatching {
             users.merge(TagsAndGalleries(listOf(GalleryBrief(42, 2)), listOf(TagBrief("invalid", 9))))

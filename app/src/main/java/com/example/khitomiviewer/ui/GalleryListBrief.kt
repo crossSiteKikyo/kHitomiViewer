@@ -82,7 +82,7 @@ fun GalleryListBrief(
   navController: NavHostController,
   isGalleryDialogOpen: MutableState<Boolean>,
   isGalleryDetailDialogOpen: MutableState<Boolean>,
-  galleries: List<GalleryFullDto> = activityGalleryViewModel().galleries
+  galleries: List<GalleryFullDto>
 ) {
   // 전역 viewModel들
   val activity = LocalActivity.current as ComponentActivity
