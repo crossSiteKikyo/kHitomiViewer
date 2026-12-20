@@ -77,6 +77,11 @@ fun MenuScreen(
 
         Text("kHitomiViewer 버전: ${appViewModel.currentVersion}", color = Color.Gray)
 
+        MenuRow(onClick = { navController.navigate(Screen.Online.route) }) {
+            Icon(Screen.Online.icon, null)
+            Text("온라인 목록 (실험)")
+        }
+
         MenuRow(onClick = {
             val intent = Intent(
                 Intent.ACTION_VIEW,

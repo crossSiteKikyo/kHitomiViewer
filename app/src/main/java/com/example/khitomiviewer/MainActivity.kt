@@ -40,6 +40,7 @@ import com.example.khitomiviewer.ui.screens.HelpScreen
 import com.example.khitomiviewer.ui.screens.ListScreen
 import com.example.khitomiviewer.ui.screens.SettingScreen
 import com.example.khitomiviewer.ui.screens.MenuScreen
+import com.example.khitomiviewer.ui.screens.OnlineListScreen
 import com.example.khitomiviewer.ui.screens.MyGalleryScreen
 import com.example.khitomiviewer.ui.screens.MyTagScreen
 import com.example.khitomiviewer.ui.screens.RankScreen
@@ -136,7 +137,7 @@ fun MainApp() {
       modifier = Modifier.fillMaxSize(),
       snackbarHost = { SnackbarHost(snackbarHostState) },
       floatingActionButton = {
-        if (shouldShowUtils) FloatingActionButton(verticalScrollState)
+        if (shouldShowUtils && currentRoute != Screen.Online.route) FloatingActionButton(verticalScrollState)
       },
       bottomBar = { if (shouldShowUtils) BottomBar(navController, verticalScrollState) }
     ) { innerPadding ->
@@ -354,6 +355,9 @@ fun MainApp() {
               bse.arguments?.getLong("gId") ?: 3861923L
             )
           }
+          composable(Screen.Online.route) {
+            OnlineListScreen(navController, isTagDialogOpen, isGalleryDialogOpen, isGalleryDetailDialogOpen)
+          }
           composable(Screen.Menu.route) {
             MenuScreen(
               navController,
@@ -380,7 +384,7 @@ fun MainApp() {
           }
         }
       }
-      VerticalScrollBar(innerPadding, verticalScrollState)
+      if (currentRoute != Screen.Online.route) VerticalScrollBar(innerPadding, verticalScrollState)
       TagDialog(isTagDialogOpen)
       GalleryDialog(navController, isTagDialogOpen, isGalleryDialogOpen)
       GalleryDetailDialog(

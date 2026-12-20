@@ -586,7 +586,11 @@ fun formatSavedDate(dateString: String): String {
   val inputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ssX", Locale.ENGLISH)
 
   // 2. 문자열을 OffsetDateTime 객체로 파싱
-  val parsedDate = OffsetDateTime.parse(dateString, inputFormatter)
+  val parsedDate = try {
+    OffsetDateTime.parse(dateString, inputFormatter)
+  } catch (_: java.time.format.DateTimeParseException) {
+    return dateString
+  }
 
   // 3. 사용자의 시스템 타임존으로 변경 (예: 한국이면 +09:00로 자동 변환)
   val localDate = parsedDate.atZoneSameInstant(java.time.ZoneId.systemDefault())

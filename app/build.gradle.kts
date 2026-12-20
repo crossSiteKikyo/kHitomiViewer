@@ -33,7 +33,7 @@ android {
     versionName = "2.11.6"
     versionCode = 45
 
-    testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    testInstrumentationRunner = "com.example.khitomiviewer.ViewerTestRunner"
   }
 
   buildTypes {

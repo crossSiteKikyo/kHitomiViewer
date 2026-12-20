@@ -5,9 +5,16 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
 import com.example.khitomiviewer.room.entity.Tag
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TagDao {
+  @Query("SELECT * FROM tag WHERE likeStatus != 1 ORDER BY tagId")
+  fun observePreferences(): Flow<List<Tag>>
+
+  @Query("SELECT * FROM tag WHERE name IN (:names)")
+  suspend fun byNames(names: List<String>): List<Tag>
+
   @Insert
   fun insert(tag: Tag)
 

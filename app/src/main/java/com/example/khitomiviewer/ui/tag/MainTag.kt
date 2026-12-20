@@ -64,6 +64,7 @@ fun MainTag(
   Row(
     modifier = Modifier
       .combinedClickable(
+        enabled = tag.tagId != 0L,
         onClick = { tagClick() },
         onLongClick = {
           dialogViewModel.setTag(tag)

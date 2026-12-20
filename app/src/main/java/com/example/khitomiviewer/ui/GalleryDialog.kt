@@ -162,7 +162,9 @@ fun GalleryDialog(
               onCheckedChange = { appViewModel.setGalleryStatusChangeEnabled(it) }
             )
           }
-          if (galleryStatusChangeEnabled) {
+          if (galleryStatusChangeEnabled && dialogViewModel.selectedGallery == null) {
+            if (!dialogViewModel.previewLoading) Text("아직 기기에 없는 갤러리라 상태를 저장할 수 없습니다.")
+          } else if (galleryStatusChangeEnabled) {
             Text(
               "${dialogViewModel.selectedGallery?.gId}",
               modifier = Modifier

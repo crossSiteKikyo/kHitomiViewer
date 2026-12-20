@@ -5,6 +5,7 @@ import com.example.khitomiviewer.PreferenceManager
 import com.example.khitomiviewer.api.GithubApi
 import com.example.khitomiviewer.api.HitomiApi
 import com.example.khitomiviewer.repository.online.OnlineRepository
+import com.example.khitomiviewer.repository.online.OnlineFeed
 import com.example.khitomiviewer.room.DatabaseProvider
 import com.example.khitomiviewer.room.KHitomiDatabase
 
@@ -16,6 +17,7 @@ class AppRepositories internal constructor(
     val online: OnlineRepository
 ) {
     val gallery = GalleryRepository(db)
+    val onlineFeed = OnlineFeed(online, db, prefs)
     val tag = TagRepository(db)
     val hitomi = HitomiRepository(db, hitomiApi)
     val backup = BackupRepository(db)

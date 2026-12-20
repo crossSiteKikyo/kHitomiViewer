@@ -68,6 +68,7 @@ fun SubTag(
     modifier = Modifier
         .background(bgColor)
         .combinedClickable(
+        enabled = tag.tagId != 0L,
             onClick = { tagClick() },
             onLongClick = {
                 dialogViewModel.setTag(tag)

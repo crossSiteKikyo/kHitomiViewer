@@ -54,20 +54,20 @@ class ViewMangaViewModel(
 
     fun setGalleryImages(gId: Long) = viewModelScope.launch(Dispatchers.IO) {
         galleryRepository.updateLastReadAt(gId)
-        val g = galleryRepository.findById(gId)
-        lastPage.intValue = g.lastReadPage
+        lastPage.intValue = galleryRepository.findByIdNullable(gId)?.lastReadPage ?: 0
         if (lastGid == gId) {
             imagesLoading.value = false
             return@launch
         }
         notExist = false
-        lastGid = gId
+        lastGid = null
         imagesLoading.value = true
         imageHashes.clear()
         try {
             val galleryInfo = hitomiRepository.getGalleryInfo(gId.toInt())
             title.value = galleryInfo.title
             imageHashes.addAll(galleryInfo.files.map { it.hash })
+            lastGid = gId
             Log.i("갤러리 이미지 개수", "${galleryInfo.files.size}")
         } catch (e: Exception) {
             notExist = true
@@ -77,8 +77,7 @@ class ViewMangaViewModel(
     }
 
     fun reloadLastPage(gId: Long) = viewModelScope.launch(Dispatchers.IO) {
-        val g = galleryRepository.findById(gId)
-        lastPage.intValue = g.lastReadPage
+        lastPage.intValue = galleryRepository.findByIdNullable(gId)?.lastReadPage ?: 0
     }
 
     fun updateLastPage(gId: Long, page: Int) = viewModelScope.launch(Dispatchers.IO) {

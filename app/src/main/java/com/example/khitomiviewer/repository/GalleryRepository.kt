@@ -145,11 +145,10 @@ class GalleryRepository(private val db: KHitomiDatabase) {
         }
     }
 
-    suspend fun findFullDtoById(gId: Long): GalleryFullDto {
-        return toFullDto(galleryDao.findById(gId))
-    }
+    suspend fun findFullDtoById(gId: Long): GalleryFullDto? =
+        galleryDao.findByIdNullable(gId)?.let { toFullDto(it) }
 
-    suspend fun findById(gId: Long): Gallery = galleryDao.findById(gId)
+    suspend fun findByIdNullable(gId: Long): Gallery? = galleryDao.findByIdNullable(gId)
 
     fun resetGalleryRecord(gId: Long) = galleryDao.resetGalleryRecord(gId)
 

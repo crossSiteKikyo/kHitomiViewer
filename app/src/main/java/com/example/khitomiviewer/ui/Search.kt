@@ -331,7 +331,8 @@ fun SearchResultBar(
 fun SearchSortBar(
   isPopular: Boolean,
   onNewest: () -> Unit,
-  onPopular: () -> Unit
+  onPopular: () -> Unit,
+  onOnline: (() -> Unit)? = null
 ) {
   Row(
     modifier = Modifier.fillMaxWidth(),
@@ -344,6 +345,14 @@ fun SearchSortBar(
       shape = RoundedCornerShape(12.dp),
       contentPadding = PaddingValues(2.dp)
     ) { Text("최신순") }
+    if (onOnline != null) {
+      Button(
+        onClick = onOnline,
+        modifier = Modifier.weight(1f),
+        shape = RoundedCornerShape(12.dp),
+        contentPadding = PaddingValues(2.dp)
+      ) { Text("온라인") }
+    }
     Button(
       onClick = onPopular,
       enabled = !isPopular,

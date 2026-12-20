@@ -33,7 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
+import com.example.khitomiviewer.room.GalleryFullDto
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -81,19 +81,18 @@ import kotlin.math.abs
 fun GalleryListBrief(
   navController: NavHostController,
   isGalleryDialogOpen: MutableState<Boolean>,
-  isGalleryDetailDialogOpen: MutableState<Boolean>
+  isGalleryDetailDialogOpen: MutableState<Boolean>,
+  galleries: List<GalleryFullDto> = activityGalleryViewModel().galleries
 ) {
   // 전역 viewModel들
   val activity = LocalActivity.current as ComponentActivity
   val hitomiViewModel: HitomiViewModel = viewModel(activity)
-  val galleryViewModel = activityGalleryViewModel()
   val dialogViewModel: DialogViewModel = viewModel(activity)
   val appViewModel: AppViewModel = viewModel(activity)
 
   val galleryHideMode by appViewModel.galleryHideMode.collectAsState("hardHide")
   val isAvifFormat by appViewModel.isAvifFormat.collectAsState(false)
 
-  val galleries by remember { derivedStateOf { galleryViewModel.galleries } }
 
   val typeColor: Map<String, Long> = remember {
     mapOf<String, Long>(

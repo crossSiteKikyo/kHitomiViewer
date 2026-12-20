@@ -7,9 +7,15 @@ import androidx.room.Query
 import androidx.room.RawQuery
 import androidx.sqlite.db.SupportSQLiteQuery
 import com.example.khitomiviewer.room.entity.Gallery
+import kotlinx.coroutines.flow.Flow
+
+data class GalleryState(val gId: Long, val likeStatus: Int, val lastReadAt: Long, val lastReadPage: Int)
 
 @Dao
 interface GalleryDao {
+  @Query("SELECT gId, likeStatus, lastReadAt, lastReadPage FROM gallery WHERE likeStatus != 1 OR lastReadAt > 0 ORDER BY gId")
+  fun observeUserState(): Flow<List<GalleryState>>
+
   @Insert
   suspend fun insert(gallery: Gallery)
 

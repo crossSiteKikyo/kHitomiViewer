@@ -44,11 +44,10 @@ class DialogViewModel(
     }
 
     fun galleryDetailReloading() = viewModelScope.launch(Dispatchers.IO) {
-        if (selectedGalleryDetail.value != null) {
-            delay(20)
-            selectedGalleryDetail.value =
-                galleryRepository.findFullDtoById(selectedGalleryDetail.value!!.gId)
-        }
+        val detail = selectedGalleryDetail.value ?: return@launch
+        delay(20)
+        val updated = galleryRepository.findFullDtoById(detail.gId) ?: return@launch
+        if (selectedGalleryDetail.value === detail) selectedGalleryDetail.value = updated
     }
 
     fun setTag(tag: Tag) {
@@ -57,6 +56,7 @@ class DialogViewModel(
 
     fun setGallery(gId: Long, resetPreviewImmediately: Boolean = true) {
         val request = previewRequest.incrementAndGet()
+        selectedGallery = null
         if (resetPreviewImmediately) {
             previewFiles = emptyList()
             relatedGalleries = emptyList()
@@ -64,7 +64,7 @@ class DialogViewModel(
         previewError = null
         previewLoading = true
         viewModelScope.launch(Dispatchers.IO) {
-            val gallery = galleryRepository.findById(gId)
+            val gallery = galleryRepository.findByIdNullable(gId)
             if (request != previewRequest.get()) return@launch
             selectedGallery = gallery
             try {

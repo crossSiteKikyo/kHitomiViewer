@@ -123,6 +123,7 @@ sealed class Screen(
   }
 
   // 인자가 없는 화면
+  data object Online : Screen("OnlineScreen", "온라인 목록", Icons.Outlined.Collections)
   data object Menu : Screen("MenuScreen", "메뉴", Icons.Outlined.Menu)
   data object Setting : Screen("SettingScreen", "세팅", Icons.Outlined.Settings)
   data object Crawling : Screen("CrawlingScreen", "크롤링", Icons.Outlined.SmartToy)

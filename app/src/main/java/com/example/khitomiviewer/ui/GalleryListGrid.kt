@@ -30,7 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
+import com.example.khitomiviewer.room.GalleryFullDto
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,25 +64,25 @@ import com.example.khitomiviewer.viewmodel.activityGalleryViewModel
 @Composable
 fun GalleryListGrid(
   isGalleryDialogOpen: MutableState<Boolean>,
-  isGalleryDetailDialogOpen: MutableState<Boolean>
+  isGalleryDetailDialogOpen: MutableState<Boolean>,
+  galleries: List<GalleryFullDto> = activityGalleryViewModel().galleries,
+  columns: Int? = null
 ) {
   // 전역 viewModel들
   val activity = LocalActivity.current as ComponentActivity
   val hitomiViewModel: HitomiViewModel = viewModel(activity)
-  val galleryViewModel = activityGalleryViewModel()
   val dialogViewModel: DialogViewModel = viewModel(activity)
   val appViewModel: AppViewModel = viewModel(activity)
 
   val isAvifFormat by appViewModel.isAvifFormat.collectAsState(false)
   val galleryListUi by appViewModel.galleryListUi.collectAsState("Extended")
-  val chunkSize = when (galleryListUi) {
+  val chunkSize = columns ?: when (galleryListUi) {
     "Grid5" -> 5
     "Grid4" -> 4
     "Grid3" -> 3
     else -> 2
   }
 
-  val galleries by remember { derivedStateOf { galleryViewModel.galleries } }
 
   val typeColor: Map<String, Long> = remember {
     mapOf<String, Long>(

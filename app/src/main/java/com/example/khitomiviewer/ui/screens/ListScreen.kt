@@ -118,6 +118,8 @@ fun ListScreen(
         SearchSortBar(
           isPopular = false,
           onNewest = {},
+          onOnline = if ((tagIdList == null || tagIdList.isEmpty()) && titleKeyword.isNullOrBlank())
+            ({ navController.navigate(Screen.Online.route) }) else null,
           onPopular = {
             navController.navigate(
               Screen.Rank.createRoute(1L, "week", tagIdList, titleKeyword)

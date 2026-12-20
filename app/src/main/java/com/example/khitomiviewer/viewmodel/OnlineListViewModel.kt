@@ -1,0 +1,152 @@
+package com.example.khitomiviewer.viewmodel
+
+import android.os.SystemClock
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.khitomiviewer.repository.online.FeedPreferences
+import com.example.khitomiviewer.repository.online.OnlineFeed
+import com.example.khitomiviewer.repository.online.OnlineHttpException
+import com.example.khitomiviewer.room.GalleryFullDto
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
+    var rows by mutableStateOf(emptyList<GalleryFullDto>())
+        private set
+    var loading by mutableStateOf(false)
+        private set
+    var refreshing by mutableStateOf(false)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+    var end by mutableStateOf(false)
+        private set
+    var firstFourMs by mutableStateOf<Long?>(null)
+        private set
+    var firstTwentyMs by mutableStateOf<Long?>(null)
+        private set
+
+    private var preferences: FeedPreferences? = null
+    private var ids: IntArray? by mutableStateOf(null)
+    val ready get() = ids != null
+    private var cursor = 0
+    private var request: Job? = null
+    private var watcher: Job? = null
+    private var failedRefresh = false
+    private var started = 0L
+    private var paused = true
+    private var manualNext = false
+
+    fun start() {
+        paused = false
+        if (watcher?.isActive == true) return
+        watcher = viewModelScope.launch {
+            try {
+                feed.preferences.collect { next ->
+                    val old = preferences
+                    preferences = next
+                    rows = rows.mapNotNull(next::applyTo)
+                    if (old?.types != next.types || ids == null) {
+                        load(replace = true)
+                    } else if (rows.size < 20 && !end && error == null) {
+                        more()
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                error = "선호 설정을 읽지 못했습니다."
+            }
+        }
+    }
+
+    fun stop() {
+        paused = true
+        watcher?.cancel()
+        request?.cancel()
+        loading = false
+        refreshing = false
+    }
+
+    fun refresh() = load(replace = true, force = true)
+
+    fun retry() {
+        if (watcher?.isActive != true) {
+            error = null
+            start()
+        } else if (failedRefresh) refresh() else load(replace = ids == null)
+    }
+
+    fun prefetch() {
+        if (!manualNext) more()
+    }
+
+    fun more() {
+        if (!paused && !loading && !end && error == null) load()
+    }
+
+    private fun load(replace: Boolean = false, force: Boolean = false) {
+        if (paused) return
+        val prefs = preferences ?: return
+        request?.cancel()
+        loading = true
+        refreshing = force
+        error = null
+        request = viewModelScope.launch {
+            try {
+                val begin = SystemClock.elapsedRealtime()
+                val index = when {
+                    prefs.types.isEmpty() -> intArrayOf()
+                    replace -> feed.index(force)
+                    else -> ids ?: return@launch
+                }
+                var position = if (replace) 0 else cursor
+                var reset = replace
+                var added = 0
+                // Bound automatic scanning when the user excludes almost every result.
+                val limit = minOf(position + 80, index.size)
+                do {
+                    // Paint the first cards without waiting for all 20 candidates.
+                    val until = minOf(position + (if (reset) 6 else 20), limit)
+                    val batch = feed.batch(index.copyOfRange(position, until), prefs, force)
+                    if (reset) {
+                        ids = index
+                        rows = emptyList()
+                        firstFourMs = null
+                        firstTwentyMs = null
+                        started = begin
+                        reset = false
+                    }
+                    val current = preferences ?: return@launch
+                    val visible = batch.mapNotNull(current::applyTo)
+                    rows = rows + visible
+                    added += visible.size
+                    cursor = until
+                    position = until
+                    end = position == index.size || prefs.types.isEmpty()
+                    val elapsed = SystemClock.elapsedRealtime() - started
+                    if (rows.size >= 4 && firstFourMs == null) firstFourMs = elapsed
+                    if (rows.size >= 20 && firstTwentyMs == null) firstTwentyMs = elapsed
+                } while (position < limit && added < 20)
+                manualNext = added < 20 && !end
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failedRefresh = force
+                error = if (e is OnlineHttpException && e.status == 429)
+                    "요청이 많습니다. 잠시 후 다시 시도하세요."
+                else "온라인 목록을 불러오지 못했습니다."
+            } finally {
+                if (isActive) {
+                    loading = false
+                    refreshing = false
+                }
+            }
+        }
+    }
+}

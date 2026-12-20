@@ -12,6 +12,8 @@ class AppViewModelFactory(
   @Suppress("UNCHECKED_CAST")
   override fun <T : ViewModel> create(modelClass: Class<T>): T {
     val viewModel: ViewModel = when {
+      modelClass == OnlineListViewModel::class.java -> OnlineListViewModel(repos.onlineFeed)
+
       modelClass.isAssignableFrom(AppViewModel::class.java) ->
         AppViewModel(
           application,
