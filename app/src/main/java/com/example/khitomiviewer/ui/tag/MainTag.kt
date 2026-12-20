@@ -40,6 +40,11 @@ fun MainTag(
   val tagKorean by appViewModel.tagKorean.collectAsState(true)
 
   fun tagClick() {
+    if (tag.tagId == 0L) {
+      dialogViewModel.setTag(tag)
+      isTagDialogOpen.value = true
+      return
+    }
     navigateToTagSearch(navController, tag.tagId)
     if (isGalleryDetailDialogOpen != null)
       isGalleryDetailDialogOpen.value = false
@@ -64,7 +69,6 @@ fun MainTag(
   Row(
     modifier = Modifier
       .combinedClickable(
-        enabled = tag.tagId != 0L,
         onClick = { tagClick() },
         onLongClick = {
           dialogViewModel.setTag(tag)

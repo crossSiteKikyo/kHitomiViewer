@@ -125,7 +125,13 @@ object DatabaseProvider {
         KHitomiDatabase::class.java,
         "khitomi-db"
       )
-        .createFromAsset("database/khitomi-db-261009")
+        .createFromAsset("database/khitomi-db-261009", object : androidx.room.RoomDatabase.PrepackagedDatabaseCallback() {
+          override fun onOpenPrepackagedDatabase(db: SupportSQLiteDatabase) {
+            // Only sanitize a newly copied catalog, never an existing installation.
+            db.execSQL("UPDATE tag SET likeStatus=1, likeStatusChangedAt=0 WHERE likeStatus!=1 OR likeStatusChangedAt!=0")
+            db.execSQL("UPDATE gallery SET likeStatus=1, likeStatusChangedAt=0, lastReadAt=0, lastReadPage=0 WHERE likeStatus!=1 OR likeStatusChangedAt!=0 OR lastReadAt!=0 OR lastReadPage!=0")
+          }
+        })
         .addMigrations(MIGRATION_2_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
         .build().also { INSTANCE = it }
     }

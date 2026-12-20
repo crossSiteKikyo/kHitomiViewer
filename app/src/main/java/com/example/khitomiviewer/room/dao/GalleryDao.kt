@@ -7,14 +7,16 @@ import androidx.room.Query
 import androidx.room.RawQuery
 import androidx.sqlite.db.SupportSQLiteQuery
 import com.example.khitomiviewer.room.entity.Gallery
-import kotlinx.coroutines.flow.Flow
-
-data class GalleryState(val gId: Long, val likeStatus: Int, val lastReadAt: Long, val lastReadPage: Int)
+import com.example.khitomiviewer.json.GalleryBrief
+import com.example.khitomiviewer.json.GalleryRecordBrief
 
 @Dao
 interface GalleryDao {
-  @Query("SELECT gId, likeStatus, lastReadAt, lastReadPage FROM gallery WHERE likeStatus != 1 OR lastReadAt > 0 ORDER BY gId")
-  fun observeUserState(): Flow<List<GalleryState>>
+  @Query("SELECT gId, likeStatus, likeStatusChangedAt FROM gallery WHERE likeStatus != 1")
+  fun preferences(): List<GalleryBrief>
+
+  @Query("SELECT gId, lastReadAt, lastReadPage FROM gallery WHERE lastReadAt != 0 OR lastReadPage != 0")
+  fun history(): List<GalleryRecordBrief>
 
   @Insert
   suspend fun insert(gallery: Gallery)
@@ -25,17 +27,8 @@ interface GalleryDao {
   @Query("update gallery set likeStatus = :likeStatus, likeStatusChangedAt = :likeStatusChangedAt where gId = :gId")
   fun updateGalleryLike(gId: Long, likeStatus: Int, likeStatusChangedAt: Long)
 
-  @Query("update gallery set lastReadAt = :timestamp where gId = :gId")
-  fun updateLastReadAt(gId: Long, timestamp: Long = System.currentTimeMillis())
-
-  @Query("update gallery set lastReadPage = :page where gId = :gId")
-  fun updateLastReadPage(gId: Long, page: Int)
-
   @Query("update gallery set lastReadAt = :lastReadAt, lastReadPage = :page where gId = :gId")
   fun updateRecord(gId: Long, lastReadAt: Long, page: Int)
-
-  @Query("update gallery set lastReadAt = 0, lastReadPage = 0 where gId = :gId")
-  fun resetGalleryRecord(gId: Long)
 
   @Delete
   suspend fun delete(gallery: Gallery)
@@ -72,12 +65,6 @@ interface GalleryDao {
 
   @Query("select gId from gallery where lastReadAt > 0 or likeStatus = 2")
   fun findRetainedGIds(): List<Long>
-
-  @Query("select * from gallery where likeStatus != 1 order by likeStatus desc")
-  fun findLikeOrDislike(): List<Gallery>
-
-  @Query("select * from gallery where lastReadAt != 0")
-  fun findGalleryRecords(): List<Gallery>
 
   @Query("select * from gallery where likeStatus = 2 order by likeStatusChangedAt desc limit :limit offset :offset")
   fun findLikeOrderByLikeStatusChangedAt(limit: Int, offset: Long): List<Gallery>

@@ -4,7 +4,8 @@ import com.example.khitomiviewer.PreferenceManager
 import com.example.khitomiviewer.json.GalleryInfo
 import com.example.khitomiviewer.room.GalleryFullDto
 import com.example.khitomiviewer.room.KHitomiDatabase
-import com.example.khitomiviewer.room.dao.GalleryState
+import com.example.khitomiviewer.room.GalleryState
+import com.example.khitomiviewer.repository.UserStore
 import com.example.khitomiviewer.room.entity.Tag
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -24,7 +25,8 @@ internal data class FeedPreferences(
         val state = galleries[row.gId]
         if (state?.likeStatus == 0 || row.typeName !in types) return null
         val updated = row.tags.map { tag ->
-            tags[tag.name] ?: if (tag.likeStatus == 1) tag else tag.copy(likeStatus = 1, likeStatusChangedAt = 0)
+            val pref = tags[tag.name]
+            tag.copy(likeStatus = pref?.likeStatus ?: 1, likeStatusChangedAt = pref?.likeStatusChangedAt ?: 0L)
         }
         if (updated.any { it.likeStatus == 0 }) return null
         return row.copy(
@@ -46,15 +48,17 @@ internal fun GalleryInfo.tagNames(): List<String> = buildList {
 class OnlineFeed internal constructor(
     private val online: OnlineRepository,
     private val db: KHitomiDatabase,
-    prefs: PreferenceManager
+    prefs: PreferenceManager,
+    users: UserStore
 ) {
     internal val preferences = combine(
-        db.galleryDao().observeUserState().distinctUntilChanged(),
-        db.tagDao().observePreferences().distinctUntilChanged(),
+        users.galleryStates.distinctUntilChanged(),
+        users.tagStates.distinctUntilChanged(),
         prefs.typeIdList.distinctUntilChanged()
     ) { galleries, tags, enabled ->
         FeedPreferences(
-            galleries.associateBy { it.gId }, tags.associateBy { it.name },
+            galleries.associateBy { it.gId },
+            tags.associate { it.name to Tag(name = it.name, likeStatus = it.likeStatus, likeStatusChangedAt = it.likeStatusChangedAt) },
             db.typeDao().findAll().filter { it.typeId in enabled }.associate { it.name to it.typeId }
         )
     }.flowOn(Dispatchers.IO)

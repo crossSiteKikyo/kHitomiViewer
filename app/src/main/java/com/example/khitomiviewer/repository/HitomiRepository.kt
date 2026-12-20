@@ -21,7 +21,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 class HitomiRepository(
     private val db: KHitomiDatabase,
-    private val hitomiApi: HitomiApi
+    private val hitomiApi: HitomiApi,
+    private val users: UserStore
 ) {
     private val typeDao = db.typeDao()
     private val tagDao = db.tagDao()
@@ -40,11 +41,16 @@ class HitomiRepository(
         }
     }
 
+    private fun insertTag(name: String) {
+        tagDao.insert(Tag(name = name))
+        users.onTagAdded(name)
+    }
+
     fun initTag() {
         val tags = listOf("artist:null", "group:null", "parody:null")
         for (tag in tags) {
             if (tagDao.findByNameNullable(tag) == null)
-                tagDao.insert(Tag(name = tag, likeStatus = 1))
+                insertTag(tag)
         }
     }
 
@@ -120,51 +126,50 @@ class HitomiRepository(
     suspend fun insertGalleryInfo(
         ginfo: GalleryInfo,
         thumb1: String,
-        thumb2: String,
-        likeStatus: Int = 1
+        thumb2: String
     ) {
         if (ginfo.tags != null) {
             for (tag in ginfo.tags) {
                 if (tagDao.findByNameNullable(tag.toTagString()) == null) {
-                    tagDao.insert(Tag(name = tag.toTagString(), likeStatus = 1))
+                    insertTag(tag.toTagString())
                 }
             }
         }
         if (ginfo.artists != null) {
             for (artist in ginfo.artists) {
                 if (tagDao.findByNameNullable(artist.toArtistString()) == null) {
-                    tagDao.insert(Tag(name = artist.toArtistString(), likeStatus = 1))
+                    insertTag(artist.toArtistString())
                 }
             }
         }
         if (ginfo.groups != null) {
             for (group in ginfo.groups) {
                 if (tagDao.findByNameNullable(group.toGroupString()) == null) {
-                    tagDao.insert(Tag(name = group.toGroupString(), likeStatus = 1))
+                    insertTag(group.toGroupString())
                 }
             }
         }
         if (ginfo.parodys != null) {
             for (parody in ginfo.parodys) {
                 if (tagDao.findByNameNullable(parody.toParodyString()) == null) {
-                    tagDao.insert(Tag(name = parody.toParodyString(), likeStatus = 1))
+                    insertTag(parody.toParodyString())
                 }
             }
         }
         if (ginfo.characters != null) {
             for (character in ginfo.characters) {
                 if (tagDao.findByNameNullable(character.toCharacterString()) == null) {
-                    tagDao.insert(Tag(name = character.toCharacterString(), likeStatus = 1))
+                    insertTag(character.toCharacterString())
                 }
             }
         }
-        val likeStatusChangedAt = if (likeStatus == 1) 0L else System.currentTimeMillis()
         galleryDao.insert(
             Gallery(
                 ginfo.id.toLong(), ginfo.title, thumb1, thumb2, ginfo.date, ginfo.files.size,
-                likeStatus, likeStatusChangedAt, typeDao.findByName(ginfo.type).typeId, 0L, 0
+                1, 0L, typeDao.findByName(ginfo.type).typeId, 0L, 0
             )
         )
+        users.onGalleryAdded(ginfo.id.toLong())
         if (ginfo.artists == null) {
             galleryTagDao.insert(
                 GalleryTag(
@@ -262,7 +267,7 @@ class HitomiRepository(
         for (tagName in tagsToAdd) {
             var tag = tagDao.findByNameNullable(tagName)
             if (tag == null) {
-                tagDao.insert(Tag(name = tagName, likeStatus = 1))
+                insertTag(tagName)
                 tag = tagDao.findByName(tagName)
             }
             galleryTagDao.insert(GalleryTag(gId = gId, tagId = tag.tagId))

@@ -9,10 +9,9 @@ import com.example.khitomiviewer.repository.GalleryRepository
 import com.example.khitomiviewer.repository.HitomiRepository
 import com.example.khitomiviewer.repository.TagRepository
 import com.example.khitomiviewer.room.GalleryFullDto
-import com.example.khitomiviewer.room.entity.Gallery
 import com.example.khitomiviewer.room.entity.Tag
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -30,7 +29,7 @@ class DialogViewModel(
 ) : ViewModel() {
 
     var selectedTag by mutableStateOf<Tag?>(null)
-    var selectedGallery by mutableStateOf<Gallery?>(null)
+    var selectedGallery by mutableStateOf<GalleryFullDto?>(null)
     var previewFiles by mutableStateOf<List<GalleryPreviewFile>>(emptyList())
     var previewLoading by mutableStateOf(false)
     var previewError by mutableStateOf<String?>(null)
@@ -45,8 +44,7 @@ class DialogViewModel(
 
     fun galleryDetailReloading() = viewModelScope.launch(Dispatchers.IO) {
         val detail = selectedGalleryDetail.value ?: return@launch
-        delay(20)
-        val updated = galleryRepository.findFullDtoById(detail.gId) ?: return@launch
+        val updated = galleryRepository.withUserState(detail)
         if (selectedGalleryDetail.value === detail) selectedGalleryDetail.value = updated
     }
 
@@ -54,9 +52,10 @@ class DialogViewModel(
         selectedTag = tag
     }
 
-    fun setGallery(gId: Long, resetPreviewImmediately: Boolean = true) {
+    fun setGallery(row: GalleryFullDto, resetPreviewImmediately: Boolean = true) {
+        val gId = row.gId
         val request = previewRequest.incrementAndGet()
-        selectedGallery = null
+        selectedGallery = row
         if (resetPreviewImmediately) {
             previewFiles = emptyList()
             relatedGalleries = emptyList()
@@ -64,9 +63,6 @@ class DialogViewModel(
         previewError = null
         previewLoading = true
         viewModelScope.launch(Dispatchers.IO) {
-            val gallery = galleryRepository.findByIdNullable(gId)
-            if (request != previewRequest.get()) return@launch
-            selectedGallery = gallery
             try {
                 val info = hitomiRepository.getGalleryInfo(gId.toInt())
                 if (request != previewRequest.get()) return@launch
@@ -90,23 +86,22 @@ class DialogViewModel(
         }
     }
 
-    fun changeTagLike(like: Int) = viewModelScope.launch(Dispatchers.IO) {
-        val tagId = selectedTag?.tagId
-        if (tagId != null) {
-            if (like == 1)
-                tagRepository.updateTagLike(tagId, like, 0L)
-            else
-                tagRepository.updateTagLike(tagId, like, System.currentTimeMillis())
+    fun changeTagLike(like: Int, onSaved: () -> Unit) {
+        val tag = selectedTag ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            tagRepository.updateTagLike(tag.name, like, if (like == 1) 0L else System.currentTimeMillis())
             galleryRepository.clearMatchSetCache()
+            galleryDetailReloading()
+            withContext(Dispatchers.Main) { onSaved() }
         }
     }
 
-    fun changeGalleryLike(like: Int) = viewModelScope.launch(Dispatchers.IO) {
-        val gId = selectedGallery?.gId
-        if (gId != null)
-            if (like == 1)
-                galleryRepository.updateGalleryLike(gId, like, 0L)
-            else
-                galleryRepository.updateGalleryLike(gId, like, System.currentTimeMillis())
+    fun changeGalleryLike(like: Int, onSaved: () -> Unit) {
+        val gId = selectedGallery?.gId ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            galleryRepository.updateGalleryLike(gId, like, if (like == 1) 0L else System.currentTimeMillis())
+            galleryDetailReloading()
+            withContext(Dispatchers.Main) { onSaved() }
+        }
     }
 }

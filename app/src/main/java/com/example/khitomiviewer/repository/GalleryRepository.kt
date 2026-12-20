@@ -6,7 +6,7 @@ import com.example.khitomiviewer.room.GalleryFullDto
 import com.example.khitomiviewer.room.KHitomiDatabase
 import com.example.khitomiviewer.room.entity.Gallery
 
-class GalleryRepository(private val db: KHitomiDatabase) {
+class GalleryRepository(private val db: KHitomiDatabase, private val users: UserStore) {
     private val galleryDao = db.galleryDao()
     private val tagDao = db.tagDao()
     private val galleryTagDao = db.galleryTagDao()
@@ -145,15 +145,12 @@ class GalleryRepository(private val db: KHitomiDatabase) {
         }
     }
 
-    suspend fun findFullDtoById(gId: Long): GalleryFullDto? =
-        galleryDao.findByIdNullable(gId)?.let { toFullDto(it) }
+    fun withUserState(row: GalleryFullDto) = users.withUserState(row)
 
-    suspend fun findByIdNullable(gId: Long): Gallery? = galleryDao.findByIdNullable(gId)
-
-    fun resetGalleryRecord(gId: Long) = galleryDao.resetGalleryRecord(gId)
+    fun resetGalleryRecord(gId: Long) = users.clearRecord(gId)
 
     fun updateGalleryLike(gId: Long, likeStatus: Int, likeStatusChangedAt: Long) {
-        galleryDao.updateGalleryLike(gId, likeStatus, likeStatusChangedAt)
+        users.setGallery(gId, likeStatus, likeStatusChangedAt)
         synchronized(matchSetLock) {
             if (likeStatus == 0) matchSetCache?.remove(gId)
             else {
@@ -163,9 +160,11 @@ class GalleryRepository(private val db: KHitomiDatabase) {
         }
     }
 
-    fun updateLastReadAt(gId: Long) = galleryDao.updateLastReadAt(gId)
+    fun updateLastReadAt(gId: Long) = users.read(gId)
 
-    fun updateLastReadPage(gId: Long, page: Int) = galleryDao.updateLastReadPage(gId, page)
+    fun updateLastReadPage(gId: Long, page: Int) = users.read(gId, page)
+
+    fun lastReadPage(gId: Long) = users.lastPage(gId)
 
     fun findMaxGid(): Long = galleryDao.findMaxGid()
 

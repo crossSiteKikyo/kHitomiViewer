@@ -337,7 +337,7 @@ fun GalleryDetailDialog(
                           ).show()
                       },
                       onLongClick = {
-                        dialogViewModel.setGallery(g.gId)
+                        dialogViewModel.setGallery(g)
                         isGalleryDialogOpen.value = true
                       }
                     )
@@ -553,10 +553,7 @@ fun GalleryDetailDialog(
                           RoundedCornerShape(3.dp)
                         )
                         .clickable(onClick = {
-                          galleryViewModel?.resetGalleryRecord(
-                            g.gId
-                          )
-                          dialogViewModel.galleryDetailReloading()
+                          galleryViewModel?.resetGalleryRecord(g.gId) { dialogViewModel.galleryDetailReloading() }
                         })
                     )
                     Text("기록:")

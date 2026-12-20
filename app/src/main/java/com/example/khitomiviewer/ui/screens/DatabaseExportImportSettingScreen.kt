@@ -105,7 +105,7 @@ fun DatabaseExportImportSettingScreen() {
         } else {
             HorizontalDivider(thickness = 2.dp)
             Text(
-                "갤러리&태그 정보 내보내기",
+                "갤러리·태그 선호 및 열람 기록 내보내기",
                 fontWeight = FontWeight.Bold,
                 style = TextStyle(fontSize = 21.sp)
             )
@@ -120,10 +120,11 @@ fun DatabaseExportImportSettingScreen() {
 
             HorizontalDivider(thickness = 2.dp)
             Text(
-                "갤러리&태그 정보 불러오기",
+                "갤러리·태그 선호 및 열람 기록 불러오기",
                 fontWeight = FontWeight.Bold,
                 style = TextStyle(fontSize = 21.sp)
             )
+            Text("기존 JSON 백업을 사용할 수 있습니다. 같은 항목은 백업 값으로 갱신하고, 파일에 없는 항목은 유지합니다.")
             Button(
                 shape = RoundedCornerShape(7.dp),
                 onClick = {

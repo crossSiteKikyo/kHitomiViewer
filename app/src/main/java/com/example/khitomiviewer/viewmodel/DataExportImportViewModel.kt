@@ -48,16 +48,17 @@ class DataExportImportViewModel(
         return current.format(formatter)
     }
 
+    @OptIn(ExperimentalSerializationApi::class)
     fun backupDatabaseToUri(context: Context, fileUri: Uri) {
         viewModelScope.launch(Dispatchers.IO) {
             dbExportImportProgress.value = true
             try {
                 val tagsAndGalleries = backupRepository.exportTagsAndGalleries()
                 context.contentResolver
-                    .openOutputStream(fileUri, "w")
+                    .openOutputStream(fileUri, "wt")
                     ?.use { outputStream ->
                         json.encodeToStream(tagsAndGalleries, outputStream)
-                    }
+                    } ?: throw IOException("백업 파일을 열 수 없습니다.")
                 statusString.value = "내보내기 완료: ${getCurrentFormattedTime()}"
             } catch (e: Exception) {
                 Log.e("내보내기 실패:", "${e.message}")
@@ -76,12 +77,11 @@ class DataExportImportViewModel(
                     val tagsAndGalleries = json.decodeFromStream<TagsAndGalleries>(inputStream)
                     // db 에 좋아요/싫어요 정보 넣기
                     backupRepository.updateLikeDislikeInfo(tagsAndGalleries)
-                    Log.i("개수", "${tagsAndGalleries.galleries.size} ${tagsAndGalleries.tags.size}")
+                    statusString.value = "불러오기 완료 · 갤러리 ${tagsAndGalleries.galleries.size}개, " +
+                        "태그 ${tagsAndGalleries.tags.size}개, 기록 ${tagsAndGalleries.galleryRecords.orEmpty().size}개"
                 } ?: throw IOException("InputStream이 null입니다")
-                statusString.value = "불러오기 완료: ${getCurrentFormattedTime()}"
             } catch (e: Exception) {
-                Log.e("불러오기 실패:", "${e.message}")
-                statusString.value = "불러오기 실패: ${e.message}"
+                statusString.value = "불러오기 실패. 백업 파일의 형식과 저장 공간을 확인하세요."
             }
             dbExportImportProgress.value = false
         }
@@ -224,7 +224,7 @@ class DataExportImportViewModel(
                 )
 
                 statusString.value =
-                    "Violet 갤러리 북마크 , 아티스트 or 그룹 북마크, 기록 불러오기 성공. 한국어 hitomi 정보에 없는 정보들은 무시됩니다."
+                    "Violet 북마크와 열람 기록을 불러왔습니다."
             }
         } catch (e: Exception) {
             Log.e("Violet Import 실패:", "${e.message}")

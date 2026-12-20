@@ -54,7 +54,7 @@ class ViewMangaViewModel(
 
     fun setGalleryImages(gId: Long) = viewModelScope.launch(Dispatchers.IO) {
         galleryRepository.updateLastReadAt(gId)
-        lastPage.intValue = galleryRepository.findByIdNullable(gId)?.lastReadPage ?: 0
+        lastPage.intValue = galleryRepository.lastReadPage(gId)
         if (lastGid == gId) {
             imagesLoading.value = false
             return@launch
@@ -77,7 +77,7 @@ class ViewMangaViewModel(
     }
 
     fun reloadLastPage(gId: Long) = viewModelScope.launch(Dispatchers.IO) {
-        lastPage.intValue = galleryRepository.findByIdNullable(gId)?.lastReadPage ?: 0
+        lastPage.intValue = galleryRepository.lastReadPage(gId)
     }
 
     fun updateLastPage(gId: Long, page: Int) = viewModelScope.launch(Dispatchers.IO) {

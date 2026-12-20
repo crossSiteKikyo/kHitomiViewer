@@ -4,7 +4,7 @@ import com.example.khitomiviewer.room.KHitomiDatabase
 import com.example.khitomiviewer.room.TagFullDto
 import com.example.khitomiviewer.room.entity.Tag
 
-class TagRepository(private val db: KHitomiDatabase) {
+class TagRepository(private val db: KHitomiDatabase, private val users: UserStore) {
     private val tagDao = db.tagDao()
     private val galleryDao = db.galleryDao()
     private val galleryTagDao = db.galleryTagDao()
@@ -46,8 +46,8 @@ class TagRepository(private val db: KHitomiDatabase) {
         return tagDao.findByKeyword("%${keyword}%", excludedTagIds, limit)
     }
 
-    fun updateTagLike(tagId: Long, likeStatus: Int, likeStatusChangedAt: Long) =
-        tagDao.updateTagLike(tagId, likeStatus, likeStatusChangedAt)
+    fun updateTagLike(name: String, likeStatus: Int, likeStatusChangedAt: Long) =
+        users.setTag(name, likeStatus, likeStatusChangedAt)
 
     fun applyKoreanNames(translationMap: Map<String, String>): Int {
         val targetTags = tagDao.getTagsWithNoKoreanName()
@@ -57,7 +57,9 @@ class TagRepository(private val db: KHitomiDatabase) {
             else null
         }
         if (updatedTags.isNotEmpty()) {
-            updatedTags.chunked(500).forEach { tagDao.updateTags(it) }
+            db.runInTransaction {
+                updatedTags.forEach { tagDao.translate(it.tagId, requireNotNull(it.koreanName)) }
+            }
         }
         return updatedTags.size
     }

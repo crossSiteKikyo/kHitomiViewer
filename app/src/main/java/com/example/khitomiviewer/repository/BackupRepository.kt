@@ -1,77 +1,44 @@
 package com.example.khitomiviewer.repository
 
-import androidx.room.Transaction
 import com.example.khitomiviewer.json.GalleryBrief
 import com.example.khitomiviewer.json.GalleryRecordBrief
 import com.example.khitomiviewer.json.PupilBackup
 import com.example.khitomiviewer.json.TagBrief
 import com.example.khitomiviewer.json.TagsAndGalleries
-import com.example.khitomiviewer.room.KHitomiDatabase
 
-class BackupRepository(private val db: KHitomiDatabase) {
-    private val tagDao = db.tagDao()
-    private val galleryDao = db.galleryDao()
+class BackupRepository(
+    private val users: UserStore,
+    private val onChanged: () -> Unit
+) {
+    fun exportTagsAndGalleries(): TagsAndGalleries = users.export()
 
-    fun exportTagsAndGalleries(): TagsAndGalleries {
-        return TagsAndGalleries(
-            galleries = galleryDao.findLikeOrDislike()
-                .map { g -> GalleryBrief(g.gId, g.likeStatus, g.likeStatusChangedAt) },
-            tags = tagDao.findLikeOrDislike()
-                .map { t -> TagBrief(t.name, t.likeStatus, t.likeStatusChangedAt) },
-            galleryRecords = galleryDao.findGalleryRecords()
-                .map { g -> GalleryRecordBrief(g.gId, g.lastReadAt, g.lastReadPage) }
-        )
+    fun updateLikeDislikeInfo(data: TagsAndGalleries) {
+        users.merge(data)
+        onChanged()
     }
 
-    @Transaction
-    fun updateLikeDislikeInfo(tagsAndGalleries: TagsAndGalleries) {
-        for (gallery in tagsAndGalleries.galleries) {
-            galleryDao.updateGalleryLike(gallery.gId, gallery.likeStatus, gallery.likeStatusChangedAt)
-        }
-        for (tag in tagsAndGalleries.tags) {
-            tagDao.updateTagLikeByName(tag.name, tag.likeStatus, tag.likeStatusChangedAt)
-        }
-        if (tagsAndGalleries.galleryRecords != null) {
-            for (galleryRecord in tagsAndGalleries.galleryRecords) {
-                galleryDao.updateRecord(
-                    galleryRecord.gId,
-                    galleryRecord.lastReadAt,
-                    galleryRecord.lastReadPage
-                )
-            }
-        }
-    }
-
-    @Transaction
     fun importPupilBackupInfo(pupilBackup: PupilBackup) {
-        for (gId in pupilBackup.favorites) {
-            galleryDao.updateGalleryLike(gId, 2, 0L)
-        }
-        for (t in pupilBackup.favorite_tags) {
+        val tags = pupilBackup.favorite_tags.map { t ->
             val name = when (t.area) {
                 "artist", "group", "character", "female", "male" -> "${t.area}:${t.tag}"
                 "series" -> "parody:${t.tag}"
                 else -> t.tag
             }
-            tagDao.updateTagLikeByName(name, 2, 0L)
+            TagBrief(name, 2)
         }
+        updateLikeDislikeInfo(TagsAndGalleries(pupilBackup.favorites.map { GalleryBrief(it, 2) }, tags))
     }
 
-    @Transaction
     fun importVioletBookmarks(
         galleryBookmarkInfos: List<GalleryBookmarkInfo>,
         tagBookmarkInfos: List<TagBookmarkInfo>,
         articleReadLogs: List<ArticleReadLog>
     ) {
-        for (gbinfo in galleryBookmarkInfos) {
-            galleryDao.updateGalleryLike(gbinfo.gId, 2, gbinfo.time)
-        }
-        for (tbinfo in tagBookmarkInfos) {
-            tagDao.updateTagLikeByName(tbinfo.name, 2, tbinfo.time)
-        }
-        for (a in articleReadLogs) {
-            galleryDao.updateRecord(a.gId, a.lastReadAt, a.lastReadPage)
-        }
+        updateLikeDislikeInfo(TagsAndGalleries(
+            galleryBookmarkInfos.map { GalleryBrief(it.gId, 2, it.time) },
+            tagBookmarkInfos.map { TagBrief(it.name, 2, it.time) },
+            articleReadLogs.map { GalleryRecordBrief(it.gId, it.lastReadAt, it.lastReadPage) }
+        ))
     }
 }
 

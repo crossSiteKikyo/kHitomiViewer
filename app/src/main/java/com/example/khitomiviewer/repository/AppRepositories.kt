@@ -1,6 +1,8 @@
 package com.example.khitomiviewer.repository
 
 import android.content.Context
+import androidx.room.Room
+import com.example.khitomiviewer.room.UserDatabase
 import com.example.khitomiviewer.PreferenceManager
 import com.example.khitomiviewer.api.GithubApi
 import com.example.khitomiviewer.api.HitomiApi
@@ -11,16 +13,18 @@ import com.example.khitomiviewer.room.KHitomiDatabase
 
 class AppRepositories internal constructor(
     db: KHitomiDatabase,
+    userDb: UserDatabase,
     hitomiApi: HitomiApi,
     githubApi: GithubApi,
     val prefs: PreferenceManager,
     val online: OnlineRepository
 ) {
-    val gallery = GalleryRepository(db)
-    val onlineFeed = OnlineFeed(online, db, prefs)
-    val tag = TagRepository(db)
-    val hitomi = HitomiRepository(db, hitomiApi)
-    val backup = BackupRepository(db)
+    val users = UserStore(userDb, db)
+    val gallery = GalleryRepository(db, users)
+    val onlineFeed = OnlineFeed(online, db, prefs, users)
+    val tag = TagRepository(db, users)
+    val hitomi = HitomiRepository(db, hitomiApi, users)
+    val backup = BackupRepository(users, gallery::clearMatchSetCache)
     val github = GithubRepository(githubApi)
     val hitomiSync = HitomiSync(gallery, hitomi, prefs)
 
@@ -35,6 +39,7 @@ class AppRepositories internal constructor(
                 val api = HitomiApi()
                 AppRepositories(
                     DatabaseProvider.getDatabase(appContext),
+                    Room.databaseBuilder(appContext, UserDatabase::class.java, "khitomi-user-db").build(),
                     api,
                     GithubApi(),
                     PreferenceManager(appContext),

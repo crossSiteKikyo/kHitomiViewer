@@ -162,9 +162,7 @@ fun GalleryDialog(
               onCheckedChange = { appViewModel.setGalleryStatusChangeEnabled(it) }
             )
           }
-          if (galleryStatusChangeEnabled && dialogViewModel.selectedGallery == null) {
-            if (!dialogViewModel.previewLoading) Text("아직 기기에 없는 갤러리라 상태를 저장할 수 없습니다.")
-          } else if (galleryStatusChangeEnabled) {
+          if (galleryStatusChangeEnabled) {
             Text(
               "${dialogViewModel.selectedGallery?.gId}",
               modifier = Modifier
@@ -185,10 +183,8 @@ fun GalleryDialog(
               Button(
                 enabled = dialogViewModel.selectedGallery?.likeStatus != 0,
                 onClick = {
-                  dialogViewModel.changeGalleryLike(0)
                   isGalleryDialogOpen.value = false
-                  galleryViewModel?.galleryReLoading()
-                  dialogViewModel.galleryDetailReloading()
+                  dialogViewModel.changeGalleryLike(0) { galleryViewModel?.galleryReLoading() }
                 },
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
               ) {
@@ -198,10 +194,8 @@ fun GalleryDialog(
               Button(
                 enabled = dialogViewModel.selectedGallery?.likeStatus != 1,
                 onClick = {
-                  dialogViewModel.changeGalleryLike(1)
                   isGalleryDialogOpen.value = false
-                  galleryViewModel?.galleryReLoading()
-                  dialogViewModel.galleryDetailReloading()
+                  dialogViewModel.changeGalleryLike(1) { galleryViewModel?.galleryReLoading() }
                 },
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
               ) {
@@ -210,10 +204,8 @@ fun GalleryDialog(
               Button(
                 enabled = dialogViewModel.selectedGallery?.likeStatus != 2,
                 onClick = {
-                  dialogViewModel.changeGalleryLike(2)
                   isGalleryDialogOpen.value = false
-                  galleryViewModel?.galleryReLoading()
-                  dialogViewModel.galleryDetailReloading()
+                  dialogViewModel.changeGalleryLike(2) { galleryViewModel?.galleryReLoading() }
                 },
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
               ) {

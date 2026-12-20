@@ -1,6 +1,6 @@
 package com.example.khitomiviewer.repository.online
 
-import com.example.khitomiviewer.room.dao.GalleryState
+import com.example.khitomiviewer.room.GalleryState
 import com.example.khitomiviewer.room.entity.Tag
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking

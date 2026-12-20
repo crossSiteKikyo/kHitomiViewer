@@ -49,9 +49,10 @@ class GalleryViewModel(
     initialValue = listOf(1L, 2L, 3L, 4L, 5L)
   )
 
-  fun resetGalleryRecord(gId: Long) = viewModelScope.launch(Dispatchers.IO) {
+  fun resetGalleryRecord(gId: Long, onSaved: () -> Unit) = viewModelScope.launch(Dispatchers.IO) {
     galleryRepository.resetGalleryRecord(gId)
     galleryReLoading()
+    onSaved()
   }
 
   fun findByGalleryIds(gIdList: List<Long>) = viewModelScope.launch(Dispatchers.IO) {
@@ -100,9 +101,9 @@ class GalleryViewModel(
         hitomiRepository.insertGalleryInfo(
           info.galleryInfo,
           info.thumb1,
-          info.thumb2,
-          likeStatus = 2
+          info.thumb2
         )
+        galleryRepository.updateGalleryLike(gId, 2, System.currentTimeMillis())
         galleryRepository.clearMatchSetCache()
         LikedGalleryImportResult(true, "좋아요로 저장했습니다.\n${info.galleryInfo.title}")
       } catch (e: Exception) {

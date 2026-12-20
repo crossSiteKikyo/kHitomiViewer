@@ -3,23 +3,18 @@ package com.example.khitomiviewer.room.dao
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
-import androidx.room.Update
 import com.example.khitomiviewer.room.entity.Tag
-import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TagDao {
-  @Query("SELECT * FROM tag WHERE likeStatus != 1 ORDER BY tagId")
-  fun observePreferences(): Flow<List<Tag>>
-
   @Query("SELECT * FROM tag WHERE name IN (:names)")
-  suspend fun byNames(names: List<String>): List<Tag>
+  fun byNames(names: List<String>): List<Tag>
 
   @Insert
   fun insert(tag: Tag)
 
-  @Update
-  fun updateTags(tags: List<Tag>)
+  @Query("UPDATE tag SET koreanName = :translation WHERE tagId = :id")
+  fun translate(id: Long, translation: String)
 
   @Query("update tag set likeStatus = :likeStatus, likeStatusChangedAt = :likeStatusChangedAt where tag.tagId = :tagId ")
   fun updateTagLike(tagId: Long, likeStatus: Int, likeStatusChangedAt: Long)

@@ -365,7 +365,7 @@ fun GalleryExtendedCard(
                 onLongClick = {
                   // 열린 창에서 바로 내용을 지우면 누르던 카드가 사라지고, 그 터치가 바깥 터치로 처리되어 창이 닫힌다.
                   dialogViewModel.setGallery(
-                    g.gId,
+                    g,
                     resetPreviewImmediately = !isGalleryDialogOpen.value
                   )
                   isGalleryDialogOpen.value = true
@@ -563,8 +563,7 @@ fun GalleryExtendedCard(
                 .padding(horizontal = 5.dp)
                 .background(Color(0x77FF0000), RoundedCornerShape(3.dp))
                 .clickable(onClick = {
-                  galleryViewModel.resetGalleryRecord(g.gId)
-                  dialogViewModel.galleryDetailReloading()
+                  galleryViewModel.resetGalleryRecord(g.gId) { dialogViewModel.galleryDetailReloading() }
                 })
             )
             Text("기록:")

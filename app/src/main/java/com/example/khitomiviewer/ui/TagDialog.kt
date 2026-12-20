@@ -38,6 +38,15 @@ fun TagDialog(isTagDialogOpen: MutableState<Boolean>) {
   val tagViewModel = activityTagViewModelOrNull()
   val searchViewModel: SearchViewModel = viewModel(activity)
 
+  fun changeStatus(status: Int) {
+    isTagDialogOpen.value = false
+    dialogViewModel.changeTagLike(status) {
+      galleryViewModel?.galleryReLoading()
+      tagViewModel?.tagReLoading()
+      searchViewModel.currentSearchTagsReLoading()
+    }
+  }
+
   // 다이얼로그
   if (isTagDialogOpen.value) {
     AlertDialog(
@@ -65,14 +74,7 @@ fun TagDialog(isTagDialogOpen: MutableState<Boolean>) {
             Text("${dialogViewModel.selectedTag?.koreanName}")
           Button(
             enabled = dialogViewModel.selectedTag?.likeStatus != 0,
-            onClick = {
-              dialogViewModel.changeTagLike(0)    // db에 상태 변경
-              isTagDialogOpen.value = false   // 다이얼로그 닫기
-              galleryViewModel?.galleryReLoading() // 갤러리 재로딩
-              tagViewModel?.tagReLoading() // 태그 재로딩
-              dialogViewModel.galleryDetailReloading() //갤러리 디테일 재로딩
-              searchViewModel.currentSearchTagsReLoading() //태그 검색 결과 재로딩
-            }
+            onClick = { changeStatus(0) }
           ) {
             Row {
               Text("싫어요")
@@ -81,14 +83,7 @@ fun TagDialog(isTagDialogOpen: MutableState<Boolean>) {
           }
           Button(
             enabled = dialogViewModel.selectedTag?.likeStatus != 1,
-            onClick = {
-              dialogViewModel.changeTagLike(1)    // db에 상태 변경
-              isTagDialogOpen.value = false   // 다이얼로그 닫기
-              galleryViewModel?.galleryReLoading() // 갤러리 재로딩
-              tagViewModel?.tagReLoading() // 태그 재로딩
-              dialogViewModel.galleryDetailReloading() //갤러리 디테일 재로딩
-              searchViewModel.currentSearchTagsReLoading() //태그 검색 결과 재로딩
-            }
+            onClick = { changeStatus(1) }
           ) {
             Row {
               Text("상태 없음")
@@ -96,14 +91,7 @@ fun TagDialog(isTagDialogOpen: MutableState<Boolean>) {
           }
           Button(
             enabled = dialogViewModel.selectedTag?.likeStatus != 2,
-            onClick = {
-              dialogViewModel.changeTagLike(2)    // db에 상태 변경
-              isTagDialogOpen.value = false   // 다이얼로그 닫기
-              galleryViewModel?.galleryReLoading() // 갤러리 재로딩
-              tagViewModel?.tagReLoading() // 태그 재로딩
-              dialogViewModel.galleryDetailReloading() //갤러리 디테일 재로딩
-              searchViewModel.currentSearchTagsReLoading() //태그 검색 결과 재로딩
-            }
+            onClick = { changeStatus(2) }
           ) {
             Row {
               Text("좋아요")

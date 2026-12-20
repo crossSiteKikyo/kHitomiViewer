@@ -21,7 +21,9 @@ class CrawlWorker(
     override suspend fun doWork(): Result {
         promoteToForeground()
         return try {
-            AppRepositories.get(applicationContext).hitomiSync.run()
+            val repos = AppRepositories.get(applicationContext)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repos.users.prepare() }
+            repos.hitomiSync.run()
             Result.success()
         } catch (e: Exception) {
             Log.i("백그라운드 크롤링 실패", "${e.message}")

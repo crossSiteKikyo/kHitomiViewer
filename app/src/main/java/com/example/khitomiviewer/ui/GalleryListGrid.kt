@@ -159,7 +159,7 @@ fun GalleryListGrid(
                         isGalleryDetailDialogOpen.value = true
                       },
                       onLongClick = {
-                        dialogViewModel.setGallery(g.gId)
+                        dialogViewModel.setGallery(g)
                         isGalleryDialogOpen.value = true
                       }
                     ),

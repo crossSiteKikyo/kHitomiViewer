@@ -1,5 +1,7 @@
 package com.example.khitomiviewer.json
 
+import androidx.room.Entity
+import androidx.room.PrimaryKey
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -10,8 +12,9 @@ data class TagsAndGalleries(
 )
 
 @Serializable
+@Entity(tableName = "gallery_preference")
 data class GalleryBrief(
-  val gId: Long,
+  @PrimaryKey val gId: Long,
   /**
    * 0싫어요 1기본 2좋아요
    */
@@ -20,8 +23,9 @@ data class GalleryBrief(
 )
 
 @Serializable
+@Entity(tableName = "tag_preference")
 data class TagBrief(
-  val name: String,
+  @PrimaryKey val name: String,
   /**
    * 0싫어요 1기본 2좋아요
    */
@@ -30,8 +34,9 @@ data class TagBrief(
 )
 
 @Serializable
+@Entity(tableName = "reading_history")
 data class GalleryRecordBrief(
-  val gId: Long,
+  @PrimaryKey val gId: Long,
   val lastReadAt: Long,
   val lastReadPage: Int
 )
