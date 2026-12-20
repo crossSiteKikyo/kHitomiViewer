@@ -1,0 +1,126 @@
+package com.example.khitomiviewer.repository.online
+
+import com.example.khitomiviewer.json.GalleryInfo
+import com.example.khitomiviewer.repository.GalleryFullInfo
+import io.ktor.client.HttpClient
+import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsBytes
+import io.ktor.http.encodeURLPathPart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import org.jsoup.Jsoup
+import java.io.File
+import java.io.IOException
+import java.nio.ByteBuffer
+
+internal class InvalidResponse(reason: String) : IOException(reason)
+class OnlineHttpException(val status: Int) : IOException("CDN HTTP $status")
+
+/** Room-independent data source. Caller owns the shared client and the lifetime of each request. */
+class OnlineRepository internal constructor(
+    private val cache: OnlineCache,
+    maxRequests: Int = 20,
+    private val fetch: suspend (String) -> ByteArray
+) {
+    internal constructor(client: HttpClient, directory: File) : this(OnlineCache(directory), fetch = { path ->
+        val response = client.get("https://ltn.gold-usergeneratedcontent.net/$path")
+        if (response.status.value != 200) throw OnlineHttpException(response.status.value)
+        response.bodyAsBytes()
+    })
+
+    private val permits = Semaphore(maxRequests)
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    suspend fun koreanIds(refresh: Boolean = false): IntArray =
+        load("n/index-korean.nozomi", 5, refresh, ::parseIds)
+
+    suspend fun tagIds(tagName: String, refresh: Boolean = false): IntArray =
+        load(tagPath(tagName), 30, refresh, ::parseIds)
+
+    suspend fun info(id: Int, refresh: Boolean = false): GalleryInfo {
+        require(id > 0)
+        return load("galleries/$id.js", 60, refresh) { bytes ->
+            val body = bytes.decodeToString().trim().removePrefix("var galleryinfo = ").removeSuffix(";")
+            val info = try {
+                json.decodeFromString<GalleryInfo>(body)
+            } catch (_: SerializationException) {
+                throw InvalidResponse("Invalid gallery JSON")
+            }
+            if (info.id.toIntOrNull() != id) throw InvalidResponse("Gallery ID mismatch")
+            info
+        }
+    }
+
+    /** Resolve URLs only after the caller has checked the metadata against its filters. */
+    suspend fun withThumbnails(info: GalleryInfo, refresh: Boolean = false): GalleryFullInfo {
+        val id = info.id.toInt()
+        require(id > 0)
+        val urls = load("galleryblock/$id.html", 60, refresh, ::parseThumbnails)
+        return GalleryFullInfo(info, urls.first(), urls.getOrElse(1) { urls.first() })
+    }
+
+    private suspend fun <T> load(
+        path: String, ttlMinutes: Long, refresh: Boolean, decode: (ByteArray) -> T
+    ): T = withContext(Dispatchers.IO) {
+        cache.get(path, ttlMinutes * 60_000L, refresh, decode) { download(path) }
+    }
+
+    private suspend fun download(path: String): ByteArray {
+        var retries = 0
+        while (true) {
+            try {
+                return permits.withPermit {
+                    withTimeoutOrNull(12_000) { fetch(path) } ?: throw IOException("CDN request timed out")
+                }
+            } catch (e: IOException) {
+                currentCoroutineContext().ensureActive()
+                if (e is OnlineHttpException && e.status !in listOf(408, 500, 502, 503, 504)) throw e
+                if (retries == 2) throw e
+                delay(300L shl retries++)
+            }
+        }
+    }
+}
+
+internal fun tagPath(name: String): String {
+    val prefix = name.substringBefore(':', "")
+    val value = name.substringAfter(':')
+    val area = when (prefix) {
+        "artist", "group", "character", "type", "series" -> prefix
+        "parody" -> "series"
+        else -> "tag"
+    }
+    val term = if (area == "tag") name else value
+    require(term.isNotBlank())
+    return "n/$area/${term.encodeURLPathPart()}-korean.nozomi"
+}
+
+private fun parseIds(bytes: ByteArray): IntArray {
+    if (bytes.isEmpty() || bytes.size % 4 != 0) throw InvalidResponse("Invalid index length")
+    // A proxy error page can also have a length divisible by four.
+    if (bytes.take(4).all { it.toInt() in 32..126 }) throw InvalidResponse("Text instead of index")
+    val buffer = ByteBuffer.wrap(bytes)
+    return IntArray(bytes.size / 4) {
+        val id = buffer.int
+        if (id <= 0) throw InvalidResponse("Invalid gallery ID")
+        id
+    }
+}
+
+private fun parseThumbnails(bytes: ByteArray): List<String> {
+    val doc = Jsoup.parse(bytes.decodeToString(), "https://hitomi.la/")
+    val urls = doc.select(".dj-img-cont picture img[data-src]")
+        .take(2).map { it.absUrl("data-src") }
+    if (urls.isEmpty() || urls.any { !it.startsWith("https://") }) {
+        throw InvalidResponse("Missing or invalid thumbnail URL")
+    }
+    return urls
+}
