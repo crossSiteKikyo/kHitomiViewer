@@ -8,11 +8,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.NorthWest
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -33,6 +36,11 @@ import kotlinx.coroutines.delay
 internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, dismiss: () -> Unit) {
     var input by remember { mutableStateOf(TextFieldValue(model.search.keywords, TextRange(model.search.keywords.length))) }
     var searchFocused by remember { mutableStateOf(false) }
+    val showPrefixes = searchFocused && input.text.isEmpty()
+    val optionsScroll = rememberScrollState()
+    LaunchedEffect(showPrefixes) {
+        if (showPrefixes) optionsScroll.scrollTo(0)
+    }
     var gid by remember { mutableStateOf(model.search.gid?.toString().orEmpty()) }
     val invalidId = gid.isNotEmpty() && (gid.toIntOrNull() ?: 0) <= 0
     var selected by remember { mutableStateOf(model.search.tags) }
@@ -89,9 +97,9 @@ internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, dis
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { submit() })
                 )
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (searchFocused && input.text.isEmpty()) {
-                        TagPrefixList(korean) { prefix ->
+                Column(Modifier.verticalScroll(optionsScroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (showPrefixes) {
+                        TagPrefixGrid(korean) { prefix ->
                             input = TextFieldValue(prefix, TextRange(prefix.length))
                         }
                     }
@@ -143,27 +151,52 @@ internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, dis
 }
 
 @Composable
-private fun TagPrefixList(korean: Boolean, onSelect: (String) -> Unit) {
-    Column {
-        if (korean) {
-            for (label in listOf("패러디", "남성", "여성")) {
-                TagPrefixRow("$label:", null, onSelect)
+private fun TagPrefixGrid(korean: Boolean, onSelect: (String) -> Unit) {
+    val entries = remember(korean) {
+        buildList<Pair<String, String?>> {
+            if (korean) {
+                for (label in listOf("패러디", "남성", "여성")) add("$label:" to null)
+            }
+            for ((label, prefix) in tagPrefixes) {
+                add("$prefix:" to if (prefix == "parody") "시리즈" else label)
             }
         }
-        for ((label, prefix) in tagPrefixes) {
-            TagPrefixRow("$prefix:", if (prefix == "parody") "시리즈" else label, onSelect)
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        val columns = if (maxWidth >= 300.dp * LocalDensity.current.fontScale) 3 else 2
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (items in entries.chunked(columns)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for ((prefix, label) in items) {
+                        TagPrefixButton(prefix, label, Modifier.weight(1f), onSelect)
+                    }
+                    if (items.size < columns) Spacer(Modifier.weight(1f))
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun TagPrefixRow(prefix: String, label: String?, onSelect: (String) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable { onSelect(prefix) }.heightIn(min = 40.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically
+private fun TagPrefixButton(prefix: String, label: String?, modifier: Modifier, onSelect: (String) -> Unit) {
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
     ) {
-        Text(prefix)
-        if (label != null) Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(
+            Modifier.clickable(role = Role.Button, onClickLabel = "검색창에 접두사 입력") { onSelect(prefix) }
+                .heightIn(min = 48.dp).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(prefix, style = MaterialTheme.typography.labelLarge)
+                if (label != null) {
+                    Text(label, style = MaterialTheme.typography.labelSmall, color = LocalContentColor.current.copy(alpha = 0.75f))
+                }
+            }
+            Icon(Icons.Filled.NorthWest, contentDescription = null, modifier = Modifier.size(16.dp))
+        }
     }
 }
