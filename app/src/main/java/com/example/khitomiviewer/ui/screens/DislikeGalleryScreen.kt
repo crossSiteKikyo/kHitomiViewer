@@ -109,8 +109,8 @@ fun DislikeGalleryScreen(
       ) {
         Text("gId순")
       }
+      GalleryListUiSelect(galleryListUi, appViewModel::setGalleryListUi)
     }
-    GalleryListUiSelect()
     SavedGalleryList(navController, isTagDialogOpen, isGalleryDialogOpen, isGalleryDetailDialogOpen,
         Shelf.DISLIKED, page, galleryLikeStatusOrder, galleryListUi, onPageMove)
   }

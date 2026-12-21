@@ -118,6 +118,7 @@ fun MyGalleryScreen(
       ) {
         Text("gId순")
       }
+      GalleryListUiSelect(galleryListUi, appViewModel::setGalleryListUi)
     }
     Button(
       onClick = { showMissingGidDialog = true },
@@ -129,7 +130,6 @@ fun MyGalleryScreen(
     ) {
       Text("gid로 좋아요 추가")
     }
-    GalleryListUiSelect()
     SavedGalleryList(navController, isTagDialogOpen, isGalleryDialogOpen, isGalleryDetailDialogOpen,
         Shelf.LIKED, page, galleryLikeStatusOrder, galleryListUi, onPageMove)
   }

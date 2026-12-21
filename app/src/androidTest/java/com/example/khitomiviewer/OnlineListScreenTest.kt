@@ -14,6 +14,27 @@ import org.junit.Test
 class OnlineListScreenTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
+    private fun selectLayout(label: String) {
+        val button = hasContentDescription("목록 유형")
+        rule.waitUntil(30000) { rule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNode(button).performClick()
+        rule.onNodeWithText(label).performScrollTo().performClick()
+        rule.waitUntil(10000) {
+            rule.onAllNodes(button and hasStateDescription(label)).fetchSemanticsNodes().isNotEmpty() &&
+                rule.onAllNodesWithText(label).fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    @Test fun layoutMenuShowsCurrentChoice() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("online") == "true")
+        for (label in listOf("간략히", "그리드2", "그리드3", "그리드4", "그리드5", "확장")) {
+            selectLayout(label)
+            rule.onNodeWithContentDescription("목록 유형").performClick()
+            rule.onNodeWithText(label).assertIsSelected().performClick()
+            rule.waitUntil(10000) { rule.onAllNodesWithText(label).fetchSemanticsNodes().isEmpty() }
+        }
+    }
+
     @Test fun savedListsWorkWithoutCatalogRows() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("library") == "true")
         val repos = AppRepositories.get(rule.activity)
@@ -108,8 +129,7 @@ class OnlineListScreenTest {
         fun waitFor(matcher: SemanticsMatcher) {
             rule.waitUntil(45000) { rule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
         }
-        waitFor(hasText("확장"))
-        rule.onNodeWithText("확장").performClick()
+        selectLayout("확장")
         rule.onNodeWithContentDescription("온라인 검색").performClick()
         val field = rule.onNode(hasText("태그 또는 키워드 검색") and hasSetTextAction())
         field.performTextReplacement("풀 컬러")
@@ -148,10 +168,7 @@ class OnlineListScreenTest {
         }
         try {
             users.setTag("full color", 2, 1L)
-            rule.waitUntil(30000) { rule.onAllNodesWithText("확장").fetchSemanticsNodes().isNotEmpty() }
-            if (rule.onAllNodes(hasText("확장") and isEnabled()).fetchSemanticsNodes().isNotEmpty()) {
-                rule.onNodeWithText("확장").performClick()
-            }
+            selectLayout("확장")
             val tabs = listOf("홈", "구독", "랭킹")
             val saved = tabs.mapIndexed { index, tab ->
                 select(tab)
@@ -213,9 +230,7 @@ class OnlineListScreenTest {
             rule.waitUntil(45000) { rule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
         }
         waitFor(hasText("온라인 목록"))
-        if (rule.onAllNodes(hasText("확장") and isEnabled()).fetchSemanticsNodes().isNotEmpty()) {
-            rule.onNodeWithText("확장").performClick()
-        }
+        selectLayout("확장")
         val list = rule.onNode(hasScrollToIndexAction())
         fun size() = list.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
             .substringAfterLast(" ").removeSuffix("건").toInt()
@@ -226,8 +241,7 @@ class OnlineListScreenTest {
         rule.waitUntil(45000) { size() > initial }
         rule.onNodeWithContentDescription("온라인 목록 새로고침").performClick()
         rule.waitUntil(45000) { size() == initial }
-        rule.onNodeWithText("그리드3").performClick()
-        waitFor(hasText("그리드3") and isNotEnabled())
+        selectLayout("그리드3")
         waitFor(hasContentDescription("thumbnail"))
         rule.onNodeWithContentDescription("온라인 검색").performClick()
         val field = rule.onNode(hasText("태그 또는 키워드 검색") and hasSetTextAction())

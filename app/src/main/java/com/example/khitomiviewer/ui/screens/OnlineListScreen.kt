@@ -37,6 +37,7 @@ import com.example.khitomiviewer.ui.GalleryExtendedCard
 import com.example.khitomiviewer.ui.GalleryListBrief
 import com.example.khitomiviewer.ui.GalleryListGrid
 import com.example.khitomiviewer.ui.GalleryListUiSelect
+import com.example.khitomiviewer.ui.GalleryLayout
 import com.example.khitomiviewer.viewmodel.*
 import kotlinx.coroutines.launch
 
@@ -59,13 +60,7 @@ fun OnlineListScreen(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val layout by app.galleryListUi.collectAsState("Extended")
     val korean by app.tagKorean.collectAsState(true)
-    val columns = when (layout) {
-        "Grid" -> 2
-        "Grid3" -> 3
-        "Grid4" -> 4
-        "Grid5" -> 5
-        else -> 1
-    }
+    val columns = GalleryLayout.from(layout).columns
     val feed = model.active
     val list = remember(feed) { LazyListState(feed.firstItem, feed.scrollOffset) }
     DisposableEffect(list) {
@@ -138,6 +133,7 @@ fun OnlineListScreen(
                 IconButton(onClick = { editing = true }) {
                     Icon(Icons.Default.Search, "온라인 검색")
                 }
+                GalleryListUiSelect(layout, app::setGalleryListUi)
                 IconButton(onClick = refresh, enabled = !feed.refreshing) {
                     Icon(Icons.Default.Refresh, "온라인 목록 새로고침")
                 }
@@ -192,7 +188,6 @@ fun OnlineListScreen(
                                 Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                                 style = MaterialTheme.typography.bodySmall)
                         }
-                        GalleryListUiSelect()
                         if (feed.error != null && rows.isNotEmpty()) {
                             TextButton(onClick = model::retry) { Text("${feed.error} 다시 시도") }
                         }

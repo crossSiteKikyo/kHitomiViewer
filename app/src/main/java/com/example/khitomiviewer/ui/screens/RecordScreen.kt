@@ -12,6 +12,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -69,7 +70,9 @@ fun RecordScreen(
             .fillMaxSize()
             .verticalScroll(verticalScrollState)
     ) {
-        GalleryListUiSelect()
+        androidx.compose.foundation.layout.Box(Modifier.align(Alignment.End)) {
+            GalleryListUiSelect(galleryListUi, appViewModel::setGalleryListUi)
+        }
         SavedGalleryList(navController, isTagDialogOpen, isGalleryDialogOpen, isGalleryDetailDialogOpen,
         Shelf.HISTORY, page, "", galleryListUi, onPageMove)
     }

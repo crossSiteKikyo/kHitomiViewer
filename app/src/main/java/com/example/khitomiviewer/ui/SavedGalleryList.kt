@@ -45,10 +45,7 @@ fun SavedGalleryList(
         entries == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
         entries.isEmpty() -> Text("결과가 없습니다", Modifier.padding(12.dp))
         else -> {
-            val columns = when (layout) {
-                "Extended", "Brief" -> 1
-                else -> layout.removePrefix("Grid").toIntOrNull()?.coerceIn(2, 5) ?: 2
-            }
+            val columns = GalleryLayout.from(layout).columns
             if (entries.any { it.error != null }) {
                 TextButton(onClick = { retry++ }) { Text("불러오지 못한 항목 다시 시도") }
             }
