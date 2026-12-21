@@ -1,11 +1,13 @@
 package com.example.khitomiviewer.repository.online
 
 import com.example.khitomiviewer.api.HitomiApi
+import com.example.khitomiviewer.room.GalleryState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -72,7 +74,27 @@ class OnlineRepositoryTest {
         assertEquals(3, calls)
     }
 
-    @Test fun metadataAndThumbnailsAreSeparate() = runBlocking {
+    @Test fun firstAndMiddleHashesReplaceHtmlEvenOnRefresh() = runBlocking {
+        val repo = OnlineRepository(OnlineCache(folder.root)) { path ->
+            assertEquals("galleries/42.js", path)
+            val files = (1..4).joinToString { page ->
+                """{"name":"$page.jpg","width":1,"height":1,"hash":"${"a".repeat(61)}6d$page"}"""
+            }
+            """var galleryinfo = {"id":"42","title":"Test","type":"manga","date":"today","files":[$files]}""".toByteArray()
+        }
+        val info = repo.info(42)
+        fun url(page: Int) = "https://tn.gold-usergeneratedcontent.net/webpbigtn/$page/6d/${"a".repeat(61)}6d$page.webp"
+        for (size in 1..4) {
+            val full = repo.withThumbnails(info.copy(files = info.files.take(size)), refresh = true)
+            assertEquals(url(1), full.thumb1)
+            assertEquals(url(listOf(1, 2, 2, 3)[size - 1]), full.thumb2)
+        }
+        val row = repo.libraryItem(GalleryState(42, 2, 0, 0), emptyMap()).row!!
+        assertEquals(url(1), row.thumb1)
+        assertEquals(url(3), row.thumb2)
+    }
+
+    @Test fun missingFilesFallBackToHtml() = runBlocking {
         val paths = mutableListOf<String>()
         val repo = OnlineRepository(OnlineCache(folder.root)) { path ->
             paths.add(path)
@@ -128,6 +150,45 @@ class OnlineRepositoryTest {
         started.await()
         job.cancelAndJoin()
         assertEquals(2, repo.koreanIds().size)
+    }
+
+    @Test fun liveCompareThumbnailPaths() {
+        assumeTrue(System.getenv("KHITOMI_LIVE") == "1")
+        runBlocking {
+            val client = HitomiApi().hitomiClient
+            try {
+                val repo = OnlineRepository(client, folder.root)
+                val ids = repo.koreanIds()
+                suspend fun batch(ids: List<Int>, html: Boolean) = coroutineScope {
+                    ids.map { id ->
+                        async {
+                            val info = repo.info(id, refresh = true)
+                            if (html) {
+                                val urls = repo.thumbnails(id, refresh = true)
+                                listOf(urls.first(), urls.last())
+                            } else {
+                                val full = repo.withThumbnails(info, refresh = true)
+                                listOf(full.thumb1, full.thumb2)
+                            }
+                        }
+                    }.awaitAll()
+                }
+                // Warm up both parsers and connections, then alternate the order of paired runs.
+                batch(ids.take(10), true)
+                batch(ids.take(10), false)
+                for ((index, group) in ids.slice(10 until 50).chunked(10).withIndex()) {
+                    val results = listOf(index % 2 == 0, index % 2 != 0).map { html ->
+                        val start = System.nanoTime()
+                        val urls = batch(group, html)
+                        println("round=$index html=$html ms=${(System.nanoTime() - start) / 1_000_000}")
+                        urls.map { pair -> pair.map { it.substringAfter("/webpbigtn/") } }
+                    }
+                    assertEquals(results.first(), results.last())
+                }
+            } finally {
+                client.close()
+            }
+        }
     }
 
     @Test fun livePublicIndexAndGallery() {

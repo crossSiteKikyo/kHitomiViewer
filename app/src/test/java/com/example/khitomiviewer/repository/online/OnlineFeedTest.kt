@@ -35,17 +35,19 @@ class OnlineFeedTest {
         val artist = if (id == 7) "blocked" else "a"
         if (path.endsWith(".js")) {
             """var galleryinfo = {"id":"$id","title":"t","type":"$type","date":"test",
+                "files":[{"name":"1.jpg","width":1,"height":1,"hash":"${"a".repeat(64)}"}],
                 "artists":[{"artist":"$artist","url":"a"}]}""".toByteArray()
         } else {
             """<div class="dj-img-cont"><picture><img data-src="//example.org/$id"></picture></div>""".toByteArray()
         }
     }
 
-    @Test fun filtersBeforeHtmlPreservesOrderAndSkipsDeleted() = runBlocking {
+    @Test fun filtersPreserveOrderAndSkipDeletedWithoutHtml() = runBlocking {
         val rows = fetchRows(repo(), intArrayOf(9, 8, 7, 6, 5, 4), prefs, false)
         assertEquals(listOf(8L, 5L), rows.map { it.gId })
         assertFalse("galleries/9.js" in calls)
-        assertEquals(setOf("galleryblock/8.html", "galleryblock/5.html"), calls.filter { it.endsWith(".html") }.toSet())
+        assertTrue(calls.none { it.endsWith(".html") })
+        assertEquals(rows.first().thumb1, rows.first().thumb2)
         assertEquals(3, rows.first().lastReadPage)
         assertEquals(2, rows.first().likeStatus)
         val blocked = prefs.copy(tags = mapOf("artist:a" to Tag(name = "artist:a", likeStatus = 0)))

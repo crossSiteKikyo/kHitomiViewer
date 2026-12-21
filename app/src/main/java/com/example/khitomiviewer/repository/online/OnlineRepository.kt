@@ -66,6 +66,13 @@ class OnlineRepository internal constructor(
     suspend fun withThumbnails(info: GalleryInfo, refresh: Boolean = false): GalleryFullInfo {
         val id = info.id.toInt()
         require(id > 0)
+        val files = info.files
+        if (files.isNotEmpty()) {
+            val first = listThumbnail(files.first().hash)
+            // The site rounds down the zero-based midpoint, including for odd page counts.
+            val middle = listThumbnail(files[files.size / 2].hash)
+            if (first != null && middle != null) return GalleryFullInfo(info, first, middle)
+        }
         val urls = thumbnails(id, refresh)
         return GalleryFullInfo(info, urls.first(), urls.getOrElse(1) { urls.first() })
     }
@@ -119,6 +126,14 @@ private fun parseIds(bytes: ByteArray): IntArray {
         if (id <= 0) throw InvalidResponse("Invalid gallery ID")
         id
     }
+}
+
+private val imageHash = Regex("[0-9a-f]{64}")
+
+private fun listThumbnail(hash: String): String? {
+    if (!imageHash.matches(hash)) return null
+    val pair = hash.substring(hash.length - 3, hash.length - 1)
+    return "https://tn.gold-usergeneratedcontent.net/webpbigtn/${hash.last()}/$pair/$hash.webp"
 }
 
 private fun parseThumbnails(bytes: ByteArray): List<String> {

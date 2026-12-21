@@ -55,15 +55,15 @@ internal suspend fun OnlineRepository.libraryItem(
         val info = withTimeoutOrNull(15_000) { info(id.toInt()) }
             ?: return LibraryItem(state, error = "정보 요청 시간이 초과됐습니다.")
         val thumbs = try {
-            withTimeoutOrNull(6_000) { thumbnails(id.toInt()) }.orEmpty()
+            withTimeoutOrNull(6_000) { withThumbnails(info) }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            emptyList()
+            null
         }
         val names = info.tagNames()
         val typeId = onlineTypes[info.type] ?: 0L
         LibraryItem(state, GalleryFullDto(
-            id, info.title, thumbs.firstOrNull().orEmpty(), thumbs.getOrNull(1) ?: thumbs.firstOrNull().orEmpty(),
+            id, info.title, thumbs?.thumb1.orEmpty(), thumbs?.thumb2.orEmpty(),
             info.date, info.files.size, state.likeStatus, typeId, info.type, state.lastReadAt, state.lastReadPage,
             names.map { tags[it] ?: Tag(name = it) }
         ))
