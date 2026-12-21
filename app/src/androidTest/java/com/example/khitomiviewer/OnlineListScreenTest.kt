@@ -134,6 +134,50 @@ class OnlineListScreenTest {
         rule.onNodeWithText("선택한 태그 · 1개").assertExists()
     }
 
+    @Test fun bottomBarRestoresLoadedListsAndScroll() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("subscriptions") == "true")
+        val users = AppRepositories.get(rule.activity).users
+        check(users.export().tags.isEmpty()) { "Use an isolated emulator with no personal tags" }
+        val list = rule.onNode(hasScrollToIndexAction())
+        fun size() = list.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+            .substringAfterLast(" ").removeSuffix("건").toInt()
+        fun position() = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        fun select(tab: String) {
+            rule.onNodeWithContentDescription(tab).performClick()
+            rule.onNodeWithContentDescription(tab).assertIsSelected()
+        }
+        try {
+            users.setTag("full color", 2, 1L)
+            rule.waitUntil(30000) { rule.onAllNodesWithText("확장").fetchSemanticsNodes().isNotEmpty() }
+            if (rule.onAllNodes(hasText("확장") and isEnabled()).fetchSemanticsNodes().isNotEmpty()) {
+                rule.onNodeWithText("확장").performClick()
+            }
+            val tabs = listOf("홈", "구독", "랭킹")
+            val saved = tabs.mapIndexed { index, tab ->
+                select(tab)
+                rule.waitUntil(45000) { size() >= 20 }
+                val first = size()
+                list.performScrollToIndex(first)
+                rule.waitUntil(45000) { size() >= first + 20 }
+                list.performScrollToIndex(3 + index * 3)
+                list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 50f) }
+                check(position() > 0f)
+                size() to position()
+            }
+            for (index in listOf(0, 2, 1, 0)) {
+                select(tabs[index])
+                val (count, scroll) = saved[index]
+                org.junit.Assert.assertEquals(count, size())
+                org.junit.Assert.assertEquals(scroll, position(), 0.001f)
+            }
+            val count = size()
+            list.performScrollToIndex(count)
+            rule.waitUntil(45000) { size() > count }
+        } finally {
+            users.setTag("full color", 1, 0L)
+        }
+    }
+
     @Test fun bottomBarKeepsSearch() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("online") == "true")
         rule.waitUntil(30000) {

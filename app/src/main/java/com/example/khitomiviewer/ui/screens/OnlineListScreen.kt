@@ -5,7 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
@@ -66,9 +66,16 @@ fun OnlineListScreen(
         "Grid5" -> 5
         else -> 1
     }
-    val list = rememberLazyListState()
+    val feed = model.active
+    val list = remember(feed) { LazyListState(feed.firstItem, feed.scrollOffset) }
+    DisposableEffect(list) {
+        onDispose {
+            feed.firstItem = list.firstVisibleItemIndex
+            feed.scrollOffset = list.firstVisibleItemScrollOffset
+        }
+    }
     val scope = rememberCoroutineScope()
-    val rows = model.rows
+    val rows = feed.rows
     val rowCount = (rows.size + columns - 1) / columns
     var editing by remember { mutableStateOf(false) }
     val state = remember(nav) { nav.getBackStackEntry(Screen.Online.route).savedStateHandle }
@@ -79,13 +86,6 @@ fun OnlineListScreen(
         val tag = Tag(name = values[0], koreanName = values[1].ifBlank { null })
         model.submit(OnlineSearch(tags = listOf(tag)))
     }
-    val selection = Triple(model.mode, model.period, model.search)
-    var previousSelection by remember { mutableStateOf(selection) }
-    LaunchedEffect(selection) {
-        if (previousSelection != selection) list.scrollToItem(0)
-        previousSelection = selection
-    }
-
     DisposableEffect(lifecycle, model) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -110,8 +110,8 @@ fun OnlineListScreen(
             rowCount > 0 && (rowCount - last) * columns <= 10
         }
     }
-    LaunchedEffect(nearEnd, rows.size, model.loading) {
-        if (nearEnd && !model.loading) model.prefetch()
+    LaunchedEffect(feed, nearEnd, rows.size, feed.loading) {
+        if (feed === model.active && nearEnd && !feed.loading) model.prefetch()
     }
     val refresh = {
         scope.launch { list.scrollToItem(0) }
@@ -138,7 +138,7 @@ fun OnlineListScreen(
                 IconButton(onClick = { editing = true }) {
                     Icon(Icons.Default.Search, "온라인 검색")
                 }
-                IconButton(onClick = refresh, enabled = !model.refreshing) {
+                IconButton(onClick = refresh, enabled = !feed.refreshing) {
                     Icon(Icons.Default.Refresh, "온라인 목록 새로고침")
                 }
             }
@@ -151,12 +151,12 @@ fun OnlineListScreen(
                     }
                 }
             }
-            if (model.mode == FeedMode.SUBSCRIPTIONS && model.failedTags > 0) {
+            if (model.mode == FeedMode.SUBSCRIPTIONS && feed.failedTags > 0) {
                 TextButton(onClick = {
                     scope.launch { list.scrollToItem(0) }
                     model.retrySubscriptions()
-                }, enabled = !model.loading) {
-                    Text("구독 태그 ${model.likedCount}개 중 ${model.failedTags}개 조회 실패 · 다시 시도")
+                }, enabled = !feed.loading) {
+                    Text("구독 태그 ${model.likedCount}개 중 ${feed.failedTags}개 조회 실패 · 다시 시도")
                 }
             }
             if (model.search.active) {
@@ -177,7 +177,7 @@ fun OnlineListScreen(
                 }
             }
             PullToRefreshBox(
-                isRefreshing = model.refreshing, onRefresh = refresh,
+                isRefreshing = feed.refreshing, onRefresh = refresh,
                 modifier = Modifier.fillMaxSize()
             ) {
                 LazyColumn(
@@ -193,8 +193,8 @@ fun OnlineListScreen(
                                 style = MaterialTheme.typography.bodySmall)
                         }
                         GalleryListUiSelect()
-                        if (model.error != null && rows.isNotEmpty()) {
-                            TextButton(onClick = model::retry) { Text("${model.error} 다시 시도") }
+                        if (feed.error != null && rows.isNotEmpty()) {
+                            TextButton(onClick = model::retry) { Text("${feed.error} 다시 시도") }
                         }
                     }
                     items(rowCount, key = { rows[it * columns].gId }) { index ->
@@ -212,15 +212,15 @@ fun OnlineListScreen(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             when {
-                                model.error != null -> {
-                                    Text(model.error.orEmpty())
+                                feed.error != null -> {
+                                    Text(feed.error.orEmpty())
                                     TextButton(onClick = model::retry) { Text("다시 시도") }
                                 }
-                                model.end && model.mode == FeedMode.SUBSCRIPTIONS && model.likedCount == 0 ->
+                                feed.end && model.mode == FeedMode.SUBSCRIPTIONS && model.likedCount == 0 ->
                                     Text("태그를 길게 눌러 좋아요를 설정하면 구독할 수 있어요.")
-                                model.end && model.failedTags > 0 -> Text("조회에 성공한 구독 결과만 표시했습니다.")
-                                model.end -> Text(if (rows.isEmpty()) "표시할 갤러리가 없습니다" else "마지막 갤러리입니다")
-                                model.loading || !model.ready -> if (!model.refreshing) CircularProgressIndicator()
+                                feed.end && feed.failedTags > 0 -> Text("조회에 성공한 구독 결과만 표시했습니다.")
+                                feed.end -> Text(if (rows.isEmpty()) "표시할 갤러리가 없습니다" else "마지막 갤러리입니다")
+                                feed.loading || !feed.ready -> if (!feed.refreshing) CircularProgressIndicator()
                                 else -> TextButton(onClick = model::more) { Text("더 불러오기") }
                             }
                         }
