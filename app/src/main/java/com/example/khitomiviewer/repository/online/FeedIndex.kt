@@ -32,7 +32,7 @@ internal suspend fun OnlineRepository.feedIndex(
     val base = when {
         mode == FeedMode.RANKING -> FeedIndex(popularIds(period, refresh).distinct().toIntArray())
         // A missing-field subscription needs the full candidate list and metadata verification.
-        liked.any { it in missingFields } -> FeedIndex(searchIds(OnlineSearch(), refresh))
+        liked.any { it in missingFields } -> FeedIndex(koreanIds(refresh).distinct().sortedDescending().toIntArray())
         else -> subscriptionIndex(liked, refresh)
     }
     val allowed = filter?.await() ?: return@withContext base

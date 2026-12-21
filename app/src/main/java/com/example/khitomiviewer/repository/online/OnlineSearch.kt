@@ -22,18 +22,29 @@ internal suspend fun OnlineRepository.searchIds(
     // fetchRows still checks tags and title for direct IDs.
     search.gid?.let { return@withContext intArrayOf(it) }
     val keys = search.indexedNames
-    if (keys.isEmpty()) return@withContext koreanIds(refresh).distinct().sortedDescending().toIntArray()
+    if (keys.isEmpty()) return@withContext koreanIds(refresh)
+    if (keys.size == 1) return@withContext tagIds(keys.first(), refresh).distinct().toIntArray()
 
-    // Every tag index is already scoped to Korean. Start with the smallest candidate set.
+    // awaitAll keeps selection order even if a later tag finishes first.
     val indexes = coroutineScope {
         keys.map { name -> async { tagIds(name, refresh) } }.awaitAll()
-    }.sortedBy { it.size }
-    val common = indexes.first().toMutableSet()
-    for (index in indexes.drop(1)) {
+    }
+    val ordered = indexes.first()
+    val bySize = indexes.sortedBy { it.size }
+    val common = bySize.first().toMutableSet()
+    for (index in bySize.drop(1)) {
         if (common.isEmpty()) break
+        if (index === ordered) continue
         val matches = HashSet<Int>()
         for (id in index) if (id in common) matches.add(id)
         common.retainAll(matches)
     }
-    common.toIntArray().apply { sortDescending() }
+    // Emit each match once in the first selected tag's server order.
+    val result = IntArray(common.size)
+    var count = 0
+    for (id in ordered) {
+        if (common.isEmpty()) break
+        if (common.remove(id)) result[count++] = id
+    }
+    if (count == result.size) result else result.copyOf(count)
 }

@@ -17,6 +17,31 @@ class FeedIndexTest {
 
     private val query = OnlineSearch(listOf(Tag(name = "first"), Tag(name = "second")))
 
+    @Test fun latestPassesThroughTheEntireServerIndex() = runBlocking {
+        val repo = OnlineRepository(OnlineCache(folder.root)) { path ->
+            assertEquals("n/index-korean.nozomi", path)
+            ids(4, 8, 4, 1)
+        }
+        val home = repo.feedIndex(FeedMode.LATEST, RankPeriod.WEEK, OnlineSearch(), emptySet(), false)
+        assertArrayEquals(intArrayOf(4, 8, 4, 1), home.ids)
+        assertArrayEquals(home.ids, repo.searchIds(OnlineSearch(title = "test"), false))
+    }
+
+    @Test fun tagSearchUsesFirstSelectedIndexOrderEvenWhenItIsLarger() = runBlocking {
+        val repo = OnlineRepository(OnlineCache(folder.root)) { path ->
+            when (path) {
+                tagPath("first") -> ids(4, 8, 4, 1, 7, 5)
+                tagPath("second") -> ids(7, 4, 8, 3)
+                tagPath("third") -> ids(8, 4)
+                else -> error(path)
+            }
+        }
+        assertArrayEquals(intArrayOf(4, 8, 1, 7, 5), repo.searchIds(OnlineSearch(query.tags.take(1)), false))
+        assertArrayEquals(intArrayOf(4, 8, 7), repo.searchIds(query, false))
+        assertArrayEquals(intArrayOf(7, 4, 8), repo.searchIds(OnlineSearch(query.tags.reversed()), false))
+        assertArrayEquals(intArrayOf(4, 8), repo.searchIds(OnlineSearch(query.tags + Tag(name = "third")), false))
+    }
+
     @Test fun directGalleryIdNeedsNoIndexAndRespectsRankingMembership() = runBlocking {
         val repo = OnlineRepository(OnlineCache(folder.root)) { path ->
             assertEquals("popular/week-korean.nozomi", path)
