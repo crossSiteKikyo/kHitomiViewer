@@ -10,7 +10,13 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentLinkedQueue
 
 enum class FeedMode(val label: String) {
-    LATEST("최신순"), SUBSCRIPTIONS("구독"), RANKING("랭킹")
+    LATEST("최신순"), SUBSCRIPTIONS("구독"), RANKING("랭킹");
+
+    internal fun batchSize(initial: Boolean): Int = when {
+        this == LATEST -> 25
+        initial -> 6
+        else -> 20
+    }
 }
 
 enum class RankPeriod(val key: String, val label: String) {

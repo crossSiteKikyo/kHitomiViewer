@@ -173,8 +173,7 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
                 // Bound automatic scanning when the user excludes almost every result.
                 val limit = minOf(position + 80, index.size)
                 do {
-                    // Paint the first cards without waiting for all 20 candidates.
-                    val until = minOf(position + (if (reset) 6 else 20), limit)
+                    val until = minOf(position + mode.batchSize(initial = reset), limit)
                     val batch = feed.batch(index.copyOfRange(position, until), prefs, force, query)
                     ensureActive()
                     if (reset) {

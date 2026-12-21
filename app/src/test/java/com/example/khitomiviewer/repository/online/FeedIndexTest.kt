@@ -17,6 +17,15 @@ class FeedIndexTest {
 
     private val query = OnlineSearch(listOf(Tag(name = "first"), Tag(name = "second")))
 
+    @Test fun latestUsesFullBatchesFromTheFirstRequest() {
+        assertEquals(25, FeedMode.LATEST.batchSize(initial = true))
+        assertEquals(25, FeedMode.LATEST.batchSize(initial = false))
+        for (mode in listOf(FeedMode.SUBSCRIPTIONS, FeedMode.RANKING)) {
+            assertEquals(6, mode.batchSize(initial = true))
+            assertEquals(20, mode.batchSize(initial = false))
+        }
+    }
+
     @Test fun latestPassesThroughTheEntireServerIndex() = runBlocking {
         val repo = OnlineRepository(OnlineCache(folder.root)) { path ->
             assertEquals("n/index-korean.nozomi", path)
