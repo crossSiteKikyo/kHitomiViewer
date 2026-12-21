@@ -1,5 +1,6 @@
 package com.example.khitomiviewer.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -11,15 +12,17 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.horizontalScroll
-import com.example.khitomiviewer.repository.online.tagPrefixes
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.khitomiviewer.repository.online.OnlineSearch
 import com.example.khitomiviewer.repository.online.FeedMode
+import com.example.khitomiviewer.repository.online.tagPrefixes
 import com.example.khitomiviewer.room.entity.Tag
 import com.example.khitomiviewer.ui.tag.FilteredTag
 import com.example.khitomiviewer.viewmodel.OnlineListViewModel
@@ -28,11 +31,12 @@ import kotlinx.coroutines.delay
 
 @Composable
 internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, dismiss: () -> Unit) {
-    var input by remember { mutableStateOf(model.search.keywords) }
+    var input by remember { mutableStateOf(TextFieldValue(model.search.keywords, TextRange(model.search.keywords.length))) }
+    var searchFocused by remember { mutableStateOf(false) }
     var gid by remember { mutableStateOf(model.search.gid?.toString().orEmpty()) }
     val invalidId = gid.isNotEmpty() && (gid.toIntOrNull() ?: 0) <= 0
     var selected by remember { mutableStateOf(model.search.tags) }
-    val keyword = input.trim()
+    val keyword = input.text.trim()
     var matches by remember(keyword, selected) { mutableStateOf<List<Tag>?>(null) }
     var failed by remember(keyword, selected) { mutableStateOf(false) }
     LaunchedEffect(keyword, selected) {
@@ -49,7 +53,7 @@ internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, dis
 
     fun add(tag: Tag) {
         if (selected.none { it.name == tag.name }) selected = selected + tag
-        input = ""
+        input = TextFieldValue()
     }
 
     fun submit() {
@@ -67,26 +71,30 @@ internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, dis
                     TextButton(onClick = {
                         selected = emptyList()
                         gid = ""
-                        input = ""
+                        input = TextFieldValue()
                     }) { Text("초기화") }
                     Button(onClick = ::submit, enabled = !invalidId) { Text("검색") }
                 }
                 OutlinedTextField(
-                    input, { input = it }, Modifier.fillMaxWidth(),
+                    input, { input = it }, Modifier.fillMaxWidth().onFocusChanged { searchFocused = it.isFocused },
                     label = { Text("태그 또는 키워드 검색") }, singleLine = true,
                     placeholder = { Text("한글 또는 원어로 입력") },
                     trailingIcon = {
-                        if (input.isNotEmpty()) {
-                            IconButton(onClick = { input = "" }) {
+                        if (input.text.isNotEmpty()) {
+                            IconButton(onClick = { input = TextFieldValue() }) {
                                 Icon(Icons.Default.Close, "검색어 지우기")
                             }
                         }
                     },
-                    supportingText = { Text("추천을 선택하면 태그로 추가되고, 바로 검색하면 키워드로 찾아요.") },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { submit() })
                 )
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (searchFocused && input.text.isEmpty()) {
+                        TagPrefixList(korean) { prefix ->
+                            input = TextFieldValue(prefix, TextRange(prefix.length))
+                        }
+                    }
                     if (selected.isNotEmpty()) {
                         Text("선택한 태그 모두 포함 (AND) · ${selected.size}개", style = MaterialTheme.typography.labelLarge)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -99,13 +107,7 @@ internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, dis
                             }
                         }
                     }
-                    if (keyword.isEmpty()) {
-                        Row(Modifier.horizontalScroll(rememberScrollState())) {
-                            for ((label, prefix) in tagPrefixes) {
-                                TextButton(onClick = { input = "$prefix:" }) { Text(label) }
-                            }
-                        }
-                    } else {
+                    if (keyword.isNotEmpty()) {
                         Text("추천 태그", style = MaterialTheme.typography.labelLarge)
                         when {
                             failed -> Text("추천 태그를 불러오지 못했어요. 키워드 검색은 가능해요.")
@@ -137,5 +139,31 @@ internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, dis
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TagPrefixList(korean: Boolean, onSelect: (String) -> Unit) {
+    Column {
+        if (korean) {
+            for (label in listOf("패러디", "남성", "여성")) {
+                TagPrefixRow("$label:", null, onSelect)
+            }
+        }
+        for ((label, prefix) in tagPrefixes) {
+            TagPrefixRow("$prefix:", if (prefix == "parody") "시리즈" else label, onSelect)
+        }
+    }
+}
+
+@Composable
+private fun TagPrefixRow(prefix: String, label: String?, onSelect: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onSelect(prefix) }.heightIn(min = 40.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(prefix)
+        if (label != null) Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
