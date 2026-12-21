@@ -49,7 +49,7 @@ class OnlineListScreenTest {
                 rule.onAllNodesWithContentDescription("thumbnail").fetchSemanticsNodes().isNotEmpty()
             }
             rule.onAllNodesWithContentDescription("thumbnail")[0].performClick()
-            waitFor("전체 해제")
+            rule.waitUntil(30000) { rule.onAllNodesWithTag("selected:full color").fetchSemanticsNodes().isNotEmpty() }
             waitFor("온라인 목록")
         } finally {
             users.setGallery(id, 1, 0)
@@ -103,7 +103,7 @@ class OnlineListScreenTest {
         field.performTextReplacement("여름")
         prefix.assertDoesNotExist()
         rule.onNodeWithText("검색").performClick()
-        waitFor(hasText("키워드 · 여름 ×"))
+        waitFor(hasText("키워드 · 여름"))
         rule.waitUntil(45000) { size() >= 20 }
         rule.onNodeWithContentDescription("온라인 검색").performClick()
         field.assert(hasText("여름"))
@@ -120,16 +120,22 @@ class OnlineListScreenTest {
         waitFor(hasText("선택한 태그 · 1개"))
         field.performTextReplacement("여름")
         field.performImeAction()
-        waitFor(hasText("키워드 · 여름 ×"))
+        waitFor(hasText("키워드 · 여름"))
         rule.waitUntil(45000) { size() > 0 }
-        rule.onNodeWithText("키워드 · 여름 ×").performClick()
+        rule.onNodeWithText("키워드 · 여름").assertHasNoClickAction()
+        rule.onNodeWithContentDescription("온라인 검색").performClick()
+        rule.onNodeWithContentDescription("검색어 지우기").performClick()
+        rule.onNodeWithText("검색").performClick()
         rule.waitUntil(45000) { size() >= 20 }
         rule.onNodeWithContentDescription("온라인 검색").performClick()
         selectTag("여성:안경", "female:glasses")
         waitFor(hasText("선택한 태그 · 2개"))
         rule.onNodeWithText("검색").performClick()
-        val glasses = hasContentDescription("female:glasses 삭제")
+        val glasses = hasTestTag("selected:female:glasses")
         waitFor(glasses)
+        rule.onNode(glasses).assertHasNoClickAction().performTouchInput { click() }
+        rule.onNodeWithContentDescription("female:glasses 삭제").assertDoesNotExist()
+        rule.onNodeWithText("전체 해제").assertDoesNotExist()
         rule.onNodeWithText(" AND ").assertDoesNotExist()
         rule.onNode(glasses).performTouchInput { longClick() }
         waitFor(hasText("태그 상태 변경"))
@@ -155,9 +161,17 @@ class OnlineListScreenTest {
         waitFor(hasText("주간") and isSelected())
         rule.waitUntil(45000) { size() > 0 }
         rule.onNode(glasses).assertExists()
-        rule.onNodeWithContentDescription("full color 삭제").assertExists()
+        rule.onNodeWithTag("selected:full color").assertExists()
         rule.onNodeWithText(" AND ").assertDoesNotExist()
-        rule.onNodeWithText("전체 해제").performClick()
+        rule.onNodeWithContentDescription("온라인 검색").performClick()
+        rule.onNodeWithContentDescription("female:glasses 삭제").performScrollTo()
+        rule.onNode(glasses and hasAnyAncestor(isDialog())).performTouchInput { click(percentOffset(0.25f, 0.5f)) }
+        rule.onNodeWithText("선택한 태그 · 2개").assertExists()
+        rule.onNodeWithContentDescription("female:glasses 삭제").performTouchInput { click() }
+        rule.onNodeWithText("선택한 태그 · 1개").assertExists()
+        rule.onNodeWithContentDescription("full color 삭제").assertExists()
+        rule.onNodeWithText("초기화").performClick()
+        rule.onNodeWithText("검색").performClick()
         rule.onNodeWithText("일간").performClick()
         rule.onNodeWithText("월간").performClick()
         rule.onNodeWithText("연간").performClick()

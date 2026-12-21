@@ -168,29 +168,20 @@ fun OnlineListScreen(
                 }
             }
             if (model.search.active) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Row(
-                        Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val query = model.search
-                        query.gid?.let { id ->
-                            InputChip(selected = true, onClick = { model.submit(query.copy(gid = null)) },
-                                label = { Text("gid $id ×") })
-                        }
-                        query.tags.forEach { tag ->
-                            val current = model.currentTag(tag)
-                            FilteredTag(current, korean, onLongClick = { changeTag(current) }) {
-                                model.submit(query.copy(tags = query.tags - tag))
-                            }
-                        }
-                        if (query.keywords.isNotBlank()) {
-                            InputChip(selected = true, onClick = { model.submit(query.copy(keywords = "")) },
-                                label = { Text("키워드 · ${query.keywords} ×") })
-                        }
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val query = model.search
+                    query.gid?.let { Text("gid $it", Modifier.padding(6.dp)) }
+                    query.tags.forEach { tag ->
+                        val current = model.currentTag(tag)
+                        FilteredTag(current, korean, onLongClick = { changeTag(current) })
                     }
-                    TextButton(onClick = { model.submit(OnlineSearch()) }) { Text("전체 해제") }
+                    if (query.keywords.isNotBlank()) {
+                        Text("키워드 · ${query.keywords}", Modifier.padding(6.dp))
+                    }
                 }
             }
             PullToRefreshBox(

@@ -108,9 +108,8 @@ internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, cha
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             selected.forEach { tag ->
                                 val current = model.currentTag(tag)
-                                FilteredTag(current, korean, onLongClick = { changeTag(current) }) {
-                                    selected = selected - tag
-                                }
+                                FilteredTag(current, korean, onLongClick = { changeTag(current) },
+                                    onRemove = { selected = selected - tag })
                             }
                         }
                     }

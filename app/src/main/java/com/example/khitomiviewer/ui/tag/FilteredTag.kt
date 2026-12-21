@@ -1,7 +1,8 @@
 package com.example.khitomiviewer.ui.tag
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -15,6 +16,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.khitomiviewer.room.entity.Tag
 
@@ -23,7 +29,8 @@ internal fun FilteredTag(
     tag: Tag,
     korean: Boolean,
     onLongClick: (() -> Unit)? = null,
-    onClick: () -> Unit
+    onRemove: (() -> Unit)? = null,
+    onAdd: (() -> Unit)? = null
 ) {
     val selected = onLongClick != null
     val (background, color) = when (tag.name.substringBefore(':', "")) {
@@ -39,16 +46,19 @@ internal fun FilteredTag(
         else -> "${tag.name} (${tag.koreanName})"
     }
     val layout = if (selected) Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(6.dp)) else Modifier.fillMaxWidth()
+    val interaction = when {
+        onAdd != null -> Modifier.clickable(onClickLabel = "검색 조건에 추가", onClick = onAdd)
+        onLongClick != null -> Modifier.testTag("selected:${tag.name}")
+            .pointerInput(tag) { detectTapGestures(onLongPress = { onLongClick() }) }
+            .semantics(mergeDescendants = true) {
+                onLongClick("태그 상태 변경") { onLongClick.invoke(); true }
+            }
+        else -> Modifier
+    }
     Row(
-        layout.background(background)
-            .combinedClickable(
-                onClickLabel = if (selected) "검색 조건에서 삭제" else "검색 조건에 추가",
-                onClick = onClick,
-                onLongClickLabel = if (selected) "태그 상태 변경" else null,
-                onLongClick = onLongClick
-            )
+        layout.background(background).then(interaction)
             .heightIn(min = if (selected) 36.dp else 32.dp)
-            .padding(horizontal = 6.dp),
+            .padding(start = 6.dp, end = if (onRemove == null) 6.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -57,6 +67,13 @@ internal fun FilteredTag(
             2 -> Icon(Icons.Outlined.ThumbUp, "좋아요", Modifier.size(16.dp), tint = color)
             0 -> Icon(Icons.Outlined.Block, "싫어요", Modifier.size(16.dp), tint = color)
         }
-        if (selected) Icon(Icons.Default.Close, "${tag.name} 삭제", Modifier.size(16.dp), tint = color)
+        if (onRemove != null) {
+            Box(
+                Modifier.size(36.dp).clickable(role = Role.Button, onClick = onRemove),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Close, "${tag.name} 삭제", Modifier.size(18.dp), tint = color)
+            }
+        }
     }
 }
