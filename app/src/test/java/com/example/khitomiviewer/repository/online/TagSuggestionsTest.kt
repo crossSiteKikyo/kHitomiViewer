@@ -25,9 +25,18 @@ class TagSuggestionsTest {
         val names = parseSuggestions("""[["full color",9,"tag"],["pokemon",8,"series"],
             ["glasses",7,"female"],["korean",6,"language"],["new",5,"artist"]]""".encodeToByteArray())
         assertEquals(listOf("full color", "parody:pokemon", "female:glasses", "artist:new"), names)
-        val local = listOf(Tag("full color", "풀 컬러"), Tag("female:glasses"))
+        val local = listOf(Tag("local z"), Tag("artist:new"), Tag("full color", "풀 컬러"),
+            Tag("female:glasses"), Tag("local a"))
         val merged = mergeSuggestions(local, names.map { Tag(it) }, listOf(Tag("female:glasses")))
-        assertEquals(listOf(local.first(), Tag("parody:pokemon"), Tag("artist:new")), merged)
+        assertEquals(listOf(Tag("full color", "풀 컬러"), Tag("parody:pokemon"), Tag("artist:new"),
+            Tag("local z"), Tag("local a")), merged)
+    }
+
+    @Test fun onlineRankingTakesPriorityAtTheDisplayLimit() {
+        val remote = List(26) { Tag("remote $it") }
+        val local = listOf(Tag("local"), remote.last())
+        assertEquals(remote.take(25), mergeSuggestions(local, remote, emptyList()))
+        assertEquals(local, mergeSuggestions(local, emptyList(), emptyList()))
     }
 
     @Test fun failedResponsesAreNotCached() = runBlocking {

@@ -54,6 +54,9 @@ internal fun parseSuggestions(bytes: ByteArray): List<String> {
 
 internal fun mergeSuggestions(local: List<Tag>, remote: List<Tag>, selected: List<Tag>): List<Tag> {
     val excluded = selected.mapTo(hashSetOf()) { it.name }
-    // Keep the first visible choices stable while inserting server-ranked suggestions.
-    return (local.take(3) + remote + local).filter { excluded.add(it.name) }.take(25)
+    val localByName = local.associateBy { it.name }
+    val ranked = remote.map { tag ->
+        if (tag.koreanName != null) tag else localByName[tag.name] ?: tag
+    }
+    return (ranked + local).filter { excluded.add(it.name) }.take(25)
 }
