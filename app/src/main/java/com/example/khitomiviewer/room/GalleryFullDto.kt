@@ -14,5 +14,7 @@ data class GalleryFullDto(
     val typeName: String,
     val lastReadAt: Long,
     val lastReadPage: Int,
-    val tags: List<Tag>
+    val tags: List<Tag>,
+    val thumb1Ratio: Float,
+    val thumb2Ratio: Float
 )

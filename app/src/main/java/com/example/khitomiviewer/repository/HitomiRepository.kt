@@ -33,5 +33,7 @@ data class GgjsInfo(
 data class GalleryFullInfo(
     val galleryInfo: GalleryInfo,
     val thumb1: String,
-    val thumb2: String
+    val thumb2: String,
+    val thumb1Ratio: Float,
+    val thumb2Ratio: Float
 )

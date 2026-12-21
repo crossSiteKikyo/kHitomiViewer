@@ -1,6 +1,5 @@
 package com.example.khitomiviewer.ui
 
-import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
@@ -49,9 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -61,11 +58,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
-import coil3.compose.AsyncImage
 import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
 import coil3.request.ImageRequest
-import com.example.khitomiviewer.R
 import com.example.khitomiviewer.Screen
 import com.example.khitomiviewer.ui.tag.MainTag
 import com.example.khitomiviewer.ui.tag.SubTag
@@ -413,7 +408,7 @@ fun GalleryDetailDialog(
                       translationY = offset.y
                     ),
                 ) {
-                  AsyncImage(
+                  GalleryThumbnail(
                     model = ImageRequest.Builder(context)
                       .data(
                         decodeThumbnail(
@@ -426,18 +421,13 @@ fun GalleryDetailDialog(
                       )
                       .diskCacheKey(g.thumb1).httpHeaders(hitomiHeaders)
                       .build(),
-                    contentDescription = "thumbnail",
                     imageLoader = animatedImageLoader(context),
-                    placeholder = painterResource(R.drawable.loading),
-                    error = painterResource(R.drawable.errorimg),
-                    onError = { e -> Log.i("섬네일 에러", e.toString()) },
-                    contentScale = ContentScale.Crop,
-                    alignment = Alignment.TopStart,
+                    ratio = g.thumb1Ratio,
                     modifier = Modifier
                       .weight(1f)
                       .border(1.dp, Color.Black),
                   )
-                  AsyncImage(
+                  GalleryThumbnail(
                     model = ImageRequest.Builder(context)
                       .data(
                         decodeThumbnail(
@@ -450,13 +440,8 @@ fun GalleryDetailDialog(
                       )
                       .diskCacheKey(g.thumb2).httpHeaders(hitomiHeaders)
                       .build(),
-                    contentDescription = "thumbnail",
                     imageLoader = animatedImageLoader(context),
-                    placeholder = painterResource(R.drawable.loading),
-                    error = painterResource(R.drawable.errorimg),
-                    onError = { e -> Log.i("섬네일 에러", e.toString()) },
-                    contentScale = ContentScale.Crop,
-                    alignment = Alignment.TopStart,
+                    ratio = g.thumb2Ratio,
                     modifier = Modifier
                       .weight(1f)
                       .border(1.dp, Color.Black),

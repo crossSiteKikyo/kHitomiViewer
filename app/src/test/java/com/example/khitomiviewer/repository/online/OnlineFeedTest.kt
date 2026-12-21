@@ -48,6 +48,8 @@ class OnlineFeedTest {
         assertFalse("galleries/9.js" in calls)
         assertTrue(calls.none { it.endsWith(".html") })
         assertEquals(rows.first().thumb1, rows.first().thumb2)
+        assertEquals(1f, rows.first().thumb1Ratio, 0f)
+        assertEquals(1f, rows.first().thumb2Ratio, 0f)
         assertEquals(3, rows.first().lastReadPage)
         assertEquals(2, rows.first().likeStatus)
         val blocked = prefs.copy(tags = mapOf("artist:a" to Tag(name = "artist:a", likeStatus = 0)))

@@ -65,7 +65,9 @@ internal suspend fun OnlineRepository.libraryItem(
         LibraryItem(state, GalleryFullDto(
             id, info.title, thumbs?.thumb1.orEmpty(), thumbs?.thumb2.orEmpty(),
             info.date, info.files.size, state.likeStatus, typeId, info.type, state.lastReadAt, state.lastReadPage,
-            names.map { tags[it] ?: Tag(name = it) }
+            names.map { tags[it] ?: Tag(name = it) },
+            thumb1Ratio = thumbs?.thumb1Ratio ?: DEFAULT_THUMBNAIL_RATIO,
+            thumb2Ratio = thumbs?.thumb2Ratio ?: DEFAULT_THUMBNAIL_RATIO
         ))
     } catch (e: Exception) {
         LibraryItem(state, error = e.lookupMessage())

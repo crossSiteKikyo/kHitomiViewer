@@ -5,6 +5,7 @@ import com.example.khitomiviewer.api.MAX_CDN_REQUESTS
 import com.example.khitomiviewer.api.awaitBytes
 import com.example.khitomiviewer.api.cdnBaseUrl
 import com.example.khitomiviewer.json.GalleryInfo
+import com.example.khitomiviewer.json.GalleryFiles
 import com.example.khitomiviewer.repository.GalleryFullInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -99,15 +100,17 @@ class OnlineRepository internal constructor(
     suspend fun withThumbnails(info: GalleryInfo, refresh: Boolean = false): GalleryFullInfo {
         val id = info.id.toInt()
         require(id > 0)
-        val files = info.files
-        if (files.isNotEmpty()) {
-            val first = listThumbnail(files.first().hash)
-            // The site rounds down the zero-based midpoint, including for odd page counts.
-            val middle = listThumbnail(files[files.size / 2].hash)
-            if (first != null && middle != null) return GalleryFullInfo(info, first, middle)
+        val first = info.files.firstOrNull()
+        val middle = info.files.getOrNull(info.files.size / 2)
+        val firstUrl = first?.let { listThumbnail(it.hash) }
+        val middleUrl = middle?.let { listThumbnail(it.hash) }
+        if (firstUrl != null && middleUrl != null) {
+            return GalleryFullInfo(info, firstUrl, middleUrl, first.thumbnailRatio(), middle.thumbnailRatio())
         }
         val urls = thumbnails(id, refresh)
-        return GalleryFullInfo(info, urls.first(), urls.getOrElse(1) { urls.first() })
+        val secondUrl = urls.getOrElse(1) { urls.first() }
+        val second = if (secondUrl == urls.first()) first else middle
+        return GalleryFullInfo(info, urls.first(), secondUrl, first.thumbnailRatio(), second.thumbnailRatio())
     }
 
     internal suspend fun thumbnails(id: Int, refresh: Boolean = false) =
@@ -164,6 +167,11 @@ internal fun parseIds(bytes: ByteArray): IntArray {
 }
 
 private val imageHash = Regex("[0-9a-f]{64}")
+
+internal const val DEFAULT_THUMBNAIL_RATIO = 0.75f
+
+private fun GalleryFiles?.thumbnailRatio(): Float =
+    if (this != null && width > 0 && height > 0) width.toFloat() / height else DEFAULT_THUMBNAIL_RATIO
 
 private fun listThumbnail(hash: String): String? {
     if (!imageHash.matches(hash)) return null

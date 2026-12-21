@@ -89,11 +89,11 @@ data class Language(
 
 @Serializable
 data class GalleryFiles(
-  val width: Int,
+  val width: Int = 0,
   val hash: String,
   val haswebp: Int = 0,
   val name: String,
-  val height: Int,
+  val height: Int = 0,
   val hasavif: Int = 0,
   val hasavifsmalltn: Int? = 0
 )

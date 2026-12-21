@@ -80,7 +80,7 @@ class OnlineRepositoryTest {
         val repo = OnlineRepository(OnlineCache(folder.root)) { path ->
             assertEquals("galleries/42.js", path)
             val files = (1..4).joinToString { page ->
-                """{"name":"$page.jpg","width":1,"height":1,"hash":"${"a".repeat(61)}6d$page"}"""
+                """{"name":"$page.jpg","width":$page,"height":2,"hash":"${"a".repeat(61)}6d$page"}"""
             }
             """var galleryinfo = {"id":"42","title":"Test","type":"manga","date":"today","files":[$files]}""".toByteArray()
         }
@@ -88,12 +88,20 @@ class OnlineRepositoryTest {
         fun url(page: Int) = "https://tn.gold-usergeneratedcontent.net/webpbigtn/$page/6d/${"a".repeat(61)}6d$page.webp"
         for (size in 1..4) {
             val full = repo.withThumbnails(info.copy(files = info.files.take(size)), refresh = true)
+            assertEquals(0.5f, full.thumb1Ratio, 0f)
+            assertEquals(listOf(0.5f, 1f, 1f, 1.5f)[size - 1], full.thumb2Ratio, 0f)
             assertEquals(url(1), full.thumb1)
             assertEquals(url(listOf(1, 2, 2, 3)[size - 1]), full.thumb2)
         }
         val row = repo.libraryItem(GalleryState(42, 2, 0, 0), emptyMap()).row!!
         assertEquals(url(1), row.thumb1)
         assertEquals(url(3), row.thumb2)
+        assertEquals(0.5f, row.thumb1Ratio, 0f)
+        assertEquals(1.5f, row.thumb2Ratio, 0f)
+        val invalid = info.files.first().copy(width = 0)
+        val fallback = repo.withThumbnails(info.copy(files = listOf(invalid, invalid.copy(width = 1, height = -1))))
+        assertEquals(0.75f, fallback.thumb1Ratio, 0f)
+        assertEquals(0.75f, fallback.thumb2Ratio, 0f)
     }
 
     @Test fun missingFilesFallBackToHtml() = runBlocking {
@@ -110,6 +118,8 @@ class OnlineRepositoryTest {
         val full = repo.withThumbnails(info)
         assertEquals("https://example.org/a", full.thumb1)
         assertEquals(full.thumb1, full.thumb2)
+        assertEquals(0.75f, full.thumb1Ratio, 0f)
+        assertEquals(full.thumb1Ratio, full.thumb2Ratio, 0f)
         assertTrue(runCatching { repo.info(43) }.exceptionOrNull() is InvalidResponse)
     }
 

@@ -123,7 +123,8 @@ internal suspend fun fetchRows(
                     date = info.date, filecount = info.files.size, likeStatus = user?.likeStatus ?: 1,
                     typeId = type, typeName = info.type, lastReadAt = user?.lastReadAt ?: 0,
                     lastReadPage = user?.lastReadPage ?: 0,
-                    tags = names.map { preferences.tags[it] ?: Tag(name = it) }
+                    tags = names.map { preferences.tags[it] ?: Tag(name = it) },
+                    thumb1Ratio = full.thumb1Ratio, thumb2Ratio = full.thumb2Ratio
                 )
             } catch (e: OnlineHttpException) {
                 if (e.status == 404 || e.status == 410) null else throw e
