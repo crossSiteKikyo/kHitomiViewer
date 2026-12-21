@@ -23,7 +23,9 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-internal class FeedState(val mode: FeedMode) {
+internal data class FeedKey(val mode: FeedMode, val period: RankPeriod? = null)
+
+internal class FeedState(val key: FeedKey) {
     var rows by mutableStateOf(emptyList<GalleryFullDto>())
     var loading by mutableStateOf(false)
     var refreshing by mutableStateOf(false)
@@ -51,8 +53,10 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
         private set
     var period by mutableStateOf(RankPeriod.WEEK)
         private set
-    private val feeds = mutableStateMapOf(mode to FeedState(mode))
-    internal val active get() = feeds.getValue(mode)
+    // Only ranking depends on period. Latest and subscriptions each keep a single list.
+    private val currentKey get() = FeedKey(mode, period.takeIf { mode == FeedMode.RANKING })
+    private val feeds = mutableStateMapOf(currentKey to FeedState(currentKey))
+    internal val active get() = feeds.getValue(currentKey)
     var likedCount by mutableStateOf(0)
         private set
 
@@ -62,11 +66,11 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
 
     fun select(next: FeedMode, nextPeriod: RankPeriod = period) {
         if (mode == next && period == nextPeriod) return
-        if (period != nextPeriod) feeds.remove(FeedMode.RANKING)?.cancel()
-        period = nextPeriod
+        if (next == FeedMode.RANKING) period = nextPeriod
         if (next != FeedMode.SUBSCRIPTIONS) homeMode = next
         mode = next
-        feeds.getOrPut(next) { FeedState(next) }
+        val key = currentKey
+        feeds.getOrPut(key) { FeedState(key) }
         resumeFeed()
     }
 
@@ -91,7 +95,7 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
         search = next
         feeds.values.forEach { it.cancel() }
         feeds.clear()
-        feeds[mode] = FeedState(mode)
+        feeds[currentKey] = FeedState(currentKey)
         resumeFeed()
     }
 
@@ -122,7 +126,7 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
                     likedCount = next.liked.size
                     if (old != null && old != next) {
                         for ((key, state) in feeds.toMap()) {
-                            val current = next.forMode(key)
+                            val current = next.forMode(key.mode)
                             val reset = if (current.subscription) old.liked != next.liked
                             else old.types != next.types ||
                                 old.tags.any { (name, tag) -> tag.likeStatus == 0 && next.tags[name]?.likeStatus != 0 } ||
@@ -176,7 +180,7 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
     private fun FeedState.load(replace: Boolean = false, force: Boolean = false) {
         if (paused) return
         // A different tab may be visible by the time this request completes.
-        val target = this.mode
+        val target = key.mode
         val prefs = preferences?.forMode(target) ?: return
         val query = search
         request?.cancel()
@@ -189,7 +193,7 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
                     !replace -> null
                     prefs.types.isEmpty() || (!prefs.subscription && query.names.any { prefs.tags[it]?.likeStatus == 0 }) ->
                         FeedIndex(intArrayOf())
-                    else -> feed.index(target, period, query, prefs, force)
+                    else -> feed.index(target, key.period ?: RankPeriod.WEEK, query, prefs, force)
                 }
                 var index = result ?: page ?: return@launch
                 var position = if (replace) 0 else cursor

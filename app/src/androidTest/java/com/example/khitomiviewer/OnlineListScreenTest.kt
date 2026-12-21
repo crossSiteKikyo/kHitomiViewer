@@ -183,7 +183,7 @@ class OnlineListScreenTest {
         try {
             users.setTag("full color", 2, 1L)
             selectLayout("확장")
-            val tabs = listOf("최신순", "구독", "인기순 (주간)")
+            val tabs = listOf("최신순", "구독", "인기순 (일간)", "인기순 (주간)", "인기순 (월간)", "인기순 (연간)")
             val saved = tabs.mapIndexed { index, tab ->
                 select(tab)
                 rule.waitUntil(45000) { size() >= 20 }
@@ -195,11 +195,15 @@ class OnlineListScreenTest {
                 check(position() > 0f)
                 size() to position()
             }
-            for (index in listOf(0, 2, 1, 0)) {
+            for (index in listOf(3, 0, 4, 1, 2, 5, 0)) {
                 select(tabs[index])
                 val (count, scroll) = saved[index]
                 org.junit.Assert.assertEquals(count, size())
                 org.junit.Assert.assertEquals(scroll, position(), 0.001f)
+                if (index >= 2) {
+                    list.performScrollToIndex(count)
+                    rule.waitUntil(45000) { size() > count }
+                }
             }
             val count = size()
             list.performScrollToIndex(count)
