@@ -82,7 +82,12 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
     var end by mutableStateOf(false)
         private set
 
-    private var preferences: FeedPreferences? = null
+    private var preferences by mutableStateOf<FeedPreferences?>(null)
+
+    fun currentTag(tag: Tag): Tag {
+        val saved = preferences?.tags?.get(tag.name) ?: return Tag(tag.name, tag.koreanName)
+        return saved.copy(koreanName = tag.koreanName ?: saved.koreanName)
+    }
     private var page: FeedIndex? by mutableStateOf(null)
     val ready get() = page != null
     private var cursor = 0

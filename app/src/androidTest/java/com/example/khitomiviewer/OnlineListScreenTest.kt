@@ -113,10 +113,11 @@ class OnlineListScreenTest {
             val option = hasText(canonical, substring = true) and hasClickAction() and
                 !hasSetTextAction() and !hasText("직접 추가", substring = true)
             waitFor(option)
+            rule.onNodeWithText("추천 태그").assertDoesNotExist()
             rule.onAllNodes(option)[0].performClick()
         }
         selectTag("풀 컬러", "full color")
-        waitFor(hasText("선택한 태그 모두 포함 (AND) · 1개"))
+        waitFor(hasText("선택한 태그 · 1개"))
         field.performTextReplacement("여름")
         field.performImeAction()
         waitFor(hasText("키워드 · 여름 ×"))
@@ -125,22 +126,44 @@ class OnlineListScreenTest {
         rule.waitUntil(45000) { size() >= 20 }
         rule.onNodeWithContentDescription("온라인 검색").performClick()
         selectTag("여성:안경", "female:glasses")
-        waitFor(hasText("선택한 태그 모두 포함 (AND) · 2개"))
+        waitFor(hasText("선택한 태그 · 2개"))
         rule.onNodeWithText("검색").performClick()
-        waitFor(hasText(" AND "))
+        val glasses = hasContentDescription("female:glasses 삭제")
+        waitFor(glasses)
+        rule.onNodeWithText(" AND ").assertDoesNotExist()
+        rule.onNode(glasses).performTouchInput { longClick() }
+        waitFor(hasText("태그 상태 변경"))
+        val users = AppRepositories.get(rule.activity).users
+        val testSubscriptions = InstrumentationRegistry.getArguments().getString("subscriptions") == "true"
+        if (testSubscriptions) {
+            check(users.export().tags.isEmpty()) { "Use an isolated emulator with no personal tags" }
+            try {
+                rule.onNodeWithText("좋아요").performClick()
+                waitFor(glasses and hasContentDescription("좋아요"))
+                rule.onNode(glasses).performTouchInput { longClick() }
+                rule.onNodeWithText("좋아요").assertIsNotEnabled()
+                rule.onNodeWithText("상태 없음").performClick()
+                waitFor(glasses and !hasContentDescription("좋아요"))
+            } finally {
+                users.setTag("female:glasses", 1, 0L)
+            }
+        } else {
+            rule.onNodeWithText("닫기").performClick()
+        }
         rule.waitUntil(45000) { size() > 0 }
         rule.onNodeWithText("랭킹").performClick()
         waitFor(hasText("주간") and isSelected())
         rule.waitUntil(45000) { size() > 0 }
-        rule.onNodeWithText(" AND ").assertExists()
+        rule.onNode(glasses).assertExists()
+        rule.onNodeWithContentDescription("full color 삭제").assertExists()
+        rule.onNodeWithText(" AND ").assertDoesNotExist()
         rule.onNodeWithText("전체 해제").performClick()
         rule.onNodeWithText("일간").performClick()
         rule.onNodeWithText("월간").performClick()
         rule.onNodeWithText("연간").performClick()
         waitFor(hasText("연간") and isSelected())
         rule.waitUntil(45000) { size() >= 20 }
-        val users = AppRepositories.get(rule.activity).users
-        if (InstrumentationRegistry.getArguments().getString("subscriptions") == "true") {
+        if (testSubscriptions) {
             check(users.export().tags.isEmpty()) { "Use an isolated emulator with no personal tags" }
             rule.onNodeWithText("구독").performClick()
             waitFor(hasText("태그를 길게 눌러", substring = true))

@@ -33,7 +33,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
 @Composable
-internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, dismiss: () -> Unit) {
+internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, changeTag: (Tag) -> Unit, dismiss: () -> Unit) {
     var input by remember { mutableStateOf(TextFieldValue(model.search.keywords, TextRange(model.search.keywords.length))) }
     var searchFocused by remember { mutableStateOf(false) }
     val showPrefixes = searchFocused && input.text.isEmpty()
@@ -104,26 +104,24 @@ internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, dis
                         }
                     }
                     if (selected.isNotEmpty()) {
-                        Text("선택한 태그 모두 포함 (AND) · ${selected.size}개", style = MaterialTheme.typography.labelLarge)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("선택한 태그 · ${selected.size}개", style = MaterialTheme.typography.labelLarge)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             selected.forEach { tag ->
-                                InputChip(
-                                    selected = true, onClick = { selected = selected - tag },
-                                    label = { Text(if (korean) tag.koreanName ?: tag.name else tag.name) },
-                                    trailingIcon = { Icon(Icons.Default.Close, "${tag.name} 삭제") }
-                                )
+                                val current = model.currentTag(tag)
+                                FilteredTag(current, korean, onLongClick = { changeTag(current) }) {
+                                    selected = selected - tag
+                                }
                             }
                         }
                     }
                     if (keyword.isNotEmpty()) {
-                        Text("추천 태그", style = MaterialTheme.typography.labelLarge)
                         when {
                             failed -> Text("추천 태그를 불러오지 못했어요. 키워드 검색은 가능해요.")
                             matches == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
                             matches.isNullOrEmpty() -> Text("일치하는 추천 태그가 없어요.", style = MaterialTheme.typography.bodySmall)
-                            else -> matches.orEmpty().forEach { tag ->
-                                Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.CenterStart) {
-                                    FilteredTag(tag) { add(tag) }
+                            else -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                matches.orEmpty().forEach { tag ->
+                                    FilteredTag(model.currentTag(tag), korean) { add(tag) }
                                 }
                             }
                         }

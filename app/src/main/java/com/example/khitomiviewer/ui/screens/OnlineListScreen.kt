@@ -31,6 +31,7 @@ import com.example.khitomiviewer.repository.online.FeedMode
 import com.example.khitomiviewer.repository.online.RankPeriod
 import com.example.khitomiviewer.room.entity.Tag
 import com.example.khitomiviewer.ui.OnlineSearchDialog
+import com.example.khitomiviewer.ui.tag.FilteredTag
 import com.example.khitomiviewer.ui.tag.ONLINE_TAG
 import com.example.khitomiviewer.ui.GalleryExtendedCard
 import com.example.khitomiviewer.ui.GalleryListBrief
@@ -50,6 +51,11 @@ fun OnlineListScreen(
     val activity = LocalActivity.current as ComponentActivity
     val app: AppViewModel = viewModel(activity)
     val model: OnlineListViewModel = viewModel(factory = activity.defaultViewModelProviderFactory)
+    val dialogs: DialogViewModel = viewModel(activity)
+    fun changeTag(tag: Tag) {
+        dialogs.setTag(tag)
+        tagDialog.value = true
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val layout by app.galleryListUi.collectAsState("Extended")
     val korean by app.tagKorean.collectAsState(true)
@@ -124,7 +130,7 @@ fun OnlineListScreen(
     BackHandler(enabled = !editing && (model.search.active || model.mode != FeedMode.LATEST), onBack = back)
 
     ProvideGalleryViewModelKey(GalleryViewModelKeys.ONLINE) {
-        if (editing) OnlineSearchDialog(model, korean) { editing = false }
+        if (editing) OnlineSearchDialog(model, korean, ::changeTag) { editing = false }
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (nav.previousBackStackEntry != null || model.search.active || model.mode != FeedMode.LATEST) IconButton(onClick = back) {
@@ -163,17 +169,21 @@ fun OnlineListScreen(
             }
             if (model.search.active) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 8.dp)) {
+                    Row(
+                        Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         val query = model.search
                         query.gid?.let { id ->
                             InputChip(selected = true, onClick = { model.submit(query.copy(gid = null)) },
                                 label = { Text("gid $id ×") })
                         }
-                        query.tags.forEachIndexed { index, tag ->
-                            if (index > 0) Text(" AND ", Modifier.align(Alignment.CenterVertically))
-                            InputChip(selected = true,
-                                onClick = { model.submit(query.copy(tags = query.tags - tag)) },
-                                label = { Text((if (korean) tag.koreanName ?: tag.name else tag.name) + " ×") })
+                        query.tags.forEach { tag ->
+                            val current = model.currentTag(tag)
+                            FilteredTag(current, korean, onLongClick = { changeTag(current) }) {
+                                model.submit(query.copy(tags = query.tags - tag))
+                            }
                         }
                         if (query.keywords.isNotBlank()) {
                             InputChip(selected = true, onClick = { model.submit(query.copy(keywords = "")) },
