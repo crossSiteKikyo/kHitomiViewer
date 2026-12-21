@@ -77,9 +77,7 @@ fun OnlineListScreen(
         val values = tapped ?: return@LaunchedEffect
         state.set<Array<String>?>(ONLINE_TAG, null)
         val tag = Tag(name = values[0], koreanName = values[1].ifBlank { null })
-        if (tag.name !in model.search.names) {
-            model.submit(model.search.copy(tags = model.search.tags + tag))
-        }
+        model.submit(OnlineSearch(tags = listOf(tag)))
     }
     val selection = Triple(model.mode, model.period, model.search)
     var previousSelection by remember { mutableStateOf(selection) }

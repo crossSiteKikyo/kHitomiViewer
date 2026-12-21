@@ -103,6 +103,37 @@ class OnlineListScreenTest {
         rule.onNode(option).assertDoesNotExist()
     }
 
+    @Test fun galleryTagReplacesSearch() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("online") == "true")
+        fun waitFor(matcher: SemanticsMatcher) {
+            rule.waitUntil(45000) { rule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+        }
+        waitFor(hasText("확장"))
+        rule.onNodeWithText("확장").performClick()
+        rule.onNodeWithContentDescription("온라인 검색").performClick()
+        val field = rule.onNode(hasText("태그 또는 키워드 검색") and hasSetTextAction())
+        field.performTextReplacement("풀 컬러")
+        val option = hasText("full color", substring = true) and hasClickAction()
+        waitFor(option)
+        rule.onAllNodes(option)[0].performClick()
+        field.performTextReplacement("여름")
+        rule.onNodeWithText("검색").performClick()
+        waitFor(hasText("키워드 · 여름"))
+        // Even a tag already in the query should start a single-tag search.
+        val color = (hasText("풀 컬러") or hasText("full color")) and hasClickAction()
+        waitFor(color)
+        rule.onAllNodes(color)[0].performClick()
+        rule.onNodeWithText("키워드 · 여름").assertDoesNotExist()
+        rule.onNodeWithTag("selected:full color").assertExists()
+        val other = hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.Text) and !color
+        waitFor(other)
+        rule.onAllNodes(other)[0].performClick()
+        rule.onNodeWithTag("selected:full color").assertDoesNotExist()
+        rule.onNodeWithContentDescription("온라인 검색").performClick()
+        rule.onNodeWithText("선택한 태그 · 1개").assertExists()
+    }
+
     @Test fun bottomBarKeepsSearch() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("online") == "true")
         rule.waitUntil(30000) {
