@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.khitomiviewer.repository.online.FeedPreferences
 import com.example.khitomiviewer.repository.online.FeedIndex
 import com.example.khitomiviewer.repository.online.FeedMode
+import com.example.khitomiviewer.repository.online.IndexChanged
 import com.example.khitomiviewer.repository.online.RankPeriod
 import com.example.khitomiviewer.repository.online.SubscriptionUnavailable
 import com.example.khitomiviewer.repository.online.OnlineFeed
@@ -61,7 +62,7 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
     private fun restart() {
         request?.cancel()
         failedTags = 0
-        ids = null
+        page = null
         rows = emptyList()
         end = false
         cursor = 0
@@ -82,8 +83,8 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
         private set
 
     private var preferences: FeedPreferences? = null
-    private var ids: IntArray? by mutableStateOf(null)
-    val ready get() = ids != null
+    private var page: FeedIndex? by mutableStateOf(null)
+    val ready get() = page != null
     private var cursor = 0
     private var request: Job? = null
     private var watcher: Job? = null
@@ -101,7 +102,7 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
                     preferences = next
                     likedCount = next.liked.size
                     val current = next.forMode(mode)
-                    if (old?.types != current.types || ids == null ||
+                    if (old?.types != current.types || page == null ||
                         (current.subscription && old.liked != current.liked) ||
                         (!current.subscription && search.names.any {
                             (old.tags[it]?.likeStatus == 0) != (next.tags[it]?.likeStatus == 0)
@@ -139,7 +140,7 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
         if (watcher?.isActive != true) {
             error = null
             start()
-        } else if (failedRefresh) refresh() else load(replace = ids == null)
+        } else if (failedRefresh) refresh() else load(replace = page == null)
     }
 
     fun prefetch() {
@@ -166,19 +167,24 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
                         FeedIndex(intArrayOf())
                     else -> feed.index(mode, period, query, prefs, force)
                 }
-                val index = result?.ids ?: ids ?: return@launch
+                var index = result ?: page ?: return@launch
                 var position = if (replace) 0 else cursor
                 var reset = replace
                 var added = 0
                 // Bound automatic scanning when the user excludes almost every result.
-                val limit = minOf(position + 80, index.size)
+                var remaining = 80
                 do {
-                    val until = minOf(position + mode.batchSize(initial = reset), limit)
-                    val batch = feed.batch(index.copyOfRange(position, until), prefs, force, query)
+                    while (position == index.ids.size && index.next != null) {
+                        index = feed.nextPage(checkNotNull(index.next))
+                        position = 0
+                    }
+                    val count = minOf(mode.batchSize(initial = reset), remaining, index.ids.size - position)
+                    val until = position + count
+                    val batch = feed.batch(index.ids.copyOfRange(position, until), prefs, force, query)
                     ensureActive()
+                    page = index
                     if (reset) {
                         failedTags = result?.failedTags ?: 0
-                        ids = index
                         rows = emptyList()
                         reset = false
                     }
@@ -188,15 +194,17 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
                     added += visible.size
                     cursor = until
                     position = until
-                    end = position == index.size || prefs.types.isEmpty()
-                } while (position < limit && added < 20)
+                    remaining -= count
+                    end = (position == index.ids.size && index.next == null) || prefs.types.isEmpty()
+                } while (!end && remaining > 0 && added < 20)
                 manualNext = added < 20 && !end
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 ensureActive()
-                failedRefresh = force
-                error = if (e is SubscriptionUnavailable) "구독 태그를 모두 불러오지 못했습니다."
+                failedRefresh = force || e is IndexChanged
+                error = if (e is IndexChanged) "목록이 변경됐습니다. 다시 시도하면 최신순으로 새로고침합니다."
+                else if (e is SubscriptionUnavailable) "구독 태그를 모두 불러오지 못했습니다."
                 else when ((e as? OnlineHttpException)?.status) {
                     429 -> "요청이 많습니다. 잠시 후 다시 시도하세요."
                     404, 410 -> "한국어 목록 인덱스를 찾지 못했습니다."

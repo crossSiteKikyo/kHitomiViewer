@@ -28,17 +28,27 @@ class OnlineHttpException(val status: Int) : IOException("CDN HTTP $status")
 class OnlineRepository internal constructor(
     private val cache: OnlineCache,
     maxRequests: Int = 20,
+    private val fetchPage: suspend (Int) -> KoreanPage = { error("No range provider") },
     private val fetch: suspend (String) -> ByteArray
 ) {
-    internal constructor(api: HitomiApi, directory: File) : this(OnlineCache(directory), MAX_CDN_REQUESTS, { path ->
-        api.call(path).awaitBytes(::OnlineHttpException)
-    })
+    internal constructor(api: HitomiApi, directory: File) : this(
+        OnlineCache(directory), MAX_CDN_REQUESTS, api::fetchKoreanPage,
+        { path -> api.call(path).awaitBytes(::OnlineHttpException) }
+    )
 
     private val permits = Semaphore(maxRequests)
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     suspend fun koreanIds(refresh: Boolean = false): IntArray =
-        load("n/index-korean.nozomi", 5, refresh, ::parseIds)
+        load(KOREAN_INDEX, 5, refresh, ::parseIds)
+
+    internal suspend fun koreanPage(offset: Int, refresh: Boolean): KoreanPage = withContext(Dispatchers.IO) {
+        if (offset != 0) return@withContext download { fetchPage(offset) }
+        // Cache the first range separately. Later offsets belong to the current scroll session.
+        cache.get("$KOREAN_INDEX:first-$PAGE_IDS", 5 * 60_000L, refresh, ::decodeFirstPage) {
+            download { fetchPage(0) }.encode()
+        }
+    }
 
     suspend fun popularIds(period: RankPeriod, refresh: Boolean = false): IntArray =
         load("popular/${period.key}-korean.nozomi", 5, refresh, ::parseIds)
@@ -81,15 +91,15 @@ class OnlineRepository internal constructor(
     private suspend fun <T> load(
         path: String, ttlMinutes: Long, refresh: Boolean, decode: (ByteArray) -> T
     ): T = withContext(Dispatchers.IO) {
-        cache.get(path, ttlMinutes * 60_000L, refresh, decode) { download(path) }
+        cache.get(path, ttlMinutes * 60_000L, refresh, decode) { download { fetch(path) } }
     }
 
-    private suspend fun download(path: String): ByteArray {
+    private suspend fun <T : Any> download(request: suspend () -> T): T {
         var retries = 0
         while (true) {
             try {
                 return permits.withPermit {
-                    withTimeoutOrNull(12_000) { fetch(path) } ?: throw IOException("CDN request timed out")
+                    withTimeoutOrNull(12_000) { request() } ?: throw IOException("CDN request timed out")
                 }
             } catch (e: IOException) {
                 currentCoroutineContext().ensureActive()
@@ -116,7 +126,7 @@ internal fun tagPath(name: String): String {
         .build().encodedPath.removePrefix("/")
 }
 
-private fun parseIds(bytes: ByteArray): IntArray {
+internal fun parseIds(bytes: ByteArray): IntArray {
     if (bytes.isEmpty() || bytes.size % 4 != 0) throw InvalidResponse("Invalid index length")
     // A proxy error page can also have a length divisible by four.
     if (bytes.take(4).all { it.toInt() in 32..126 }) throw InvalidResponse("Text instead of index")

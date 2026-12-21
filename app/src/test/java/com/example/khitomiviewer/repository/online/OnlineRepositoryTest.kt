@@ -202,7 +202,12 @@ class OnlineRepositoryTest {
                 val api = HitomiApi(client)
                 val repo = OnlineRepository(api, folder.root)
                 assertTrue(api.getGgjs().isNotBlank())
+                val first = repo.latestPage(null, true)
+                val second = repo.latestPage(checkNotNull(first.next), false)
                 val ids = repo.koreanIds()
+                val start = ids.indexOf(first.ids.first())
+                assertTrue(start >= 0)
+                assertArrayEquals(ids.copyOfRange(start, start + 400), first.ids + second.ids)
                 val type = repo.tagIds("type:doujinshi").toSet()
                 val id = ids.first { it in type }
                 val info = repo.info(id)

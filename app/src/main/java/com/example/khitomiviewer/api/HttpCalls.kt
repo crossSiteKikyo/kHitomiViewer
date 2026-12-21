@@ -17,10 +17,15 @@ internal fun newHttpClient() = OkHttpClient.Builder()
     .callTimeout(12, TimeUnit.SECONDS)
     .build()
 
-// Keep cancellation attached until the body has been read and the response closed.
 internal suspend fun Call.awaitBytes(
     httpError: (Int) -> IOException = { IOException("HTTP $it") }
-): ByteArray = suspendCancellableCoroutine { continuation ->
+): ByteArray = awaitResponse {
+    if (it.code != 200) throw httpError(it.code)
+    it.body?.bytes() ?: throw IOException("Missing response body")
+}
+
+// Keep cancellation attached until the body has been read and the response closed.
+internal suspend fun <T> Call.awaitResponse(read: (Response) -> T): T = suspendCancellableCoroutine { continuation ->
     continuation.invokeOnCancellation { cancel() }
     enqueue(object : Callback {
         override fun onFailure(call: Call, e: IOException) {
@@ -28,12 +33,7 @@ internal suspend fun Call.awaitBytes(
         }
 
         override fun onResponse(call: Call, response: Response) {
-            continuation.resumeWith(runCatching {
-                response.use {
-                    if (it.code != 200) throw httpError(it.code)
-                    it.body?.bytes() ?: throw IOException("Missing response body")
-                }
-            })
+            continuation.resumeWith(runCatching { response.use(read) })
         }
     })
 }

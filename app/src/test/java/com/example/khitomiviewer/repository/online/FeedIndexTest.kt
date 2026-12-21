@@ -27,13 +27,14 @@ class FeedIndexTest {
     }
 
     @Test fun latestPassesThroughTheEntireServerIndex() = runBlocking {
-        val repo = OnlineRepository(OnlineCache(folder.root)) { path ->
-            assertEquals("n/index-korean.nozomi", path)
-            ids(4, 8, 4, 1)
-        }
+        val repo = OnlineRepository(OnlineCache(folder.root), fetchPage = { offset ->
+            assertEquals(0, offset)
+            KoreanPage(intArrayOf(4, 8, 4, 1), 4, "v1")
+        }) { error("Unexpected full index request") }
         val home = repo.feedIndex(FeedMode.LATEST, RankPeriod.WEEK, OnlineSearch(), emptySet(), false)
         assertArrayEquals(intArrayOf(4, 8, 4, 1), home.ids)
-        assertArrayEquals(home.ids, repo.searchIds(OnlineSearch(title = "test"), false))
+        val title = repo.feedIndex(FeedMode.LATEST, RankPeriod.WEEK, OnlineSearch(title = "test"), emptySet(), false)
+        assertArrayEquals(home.ids, title.ids)
     }
 
     @Test fun tagSearchUsesFirstSelectedIndexOrderEvenWhenItIsLarger() = runBlocking {

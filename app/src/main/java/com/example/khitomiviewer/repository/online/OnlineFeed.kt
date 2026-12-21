@@ -80,6 +80,8 @@ class OnlineFeed internal constructor(
         mode: FeedMode, period: RankPeriod, search: OnlineSearch, prefs: FeedPreferences, refresh: Boolean
     ) = online.feedIndex(mode, period, search, prefs.liked, refresh)
 
+    internal suspend fun nextPage(cursor: KoreanCursor) = online.latestPage(cursor, refresh = false)
+
     internal suspend fun suggestions(keyword: String, selected: List<Tag>) = withContext(Dispatchers.IO) {
         dictionary().search(keyword, selected.map { it.name }.toSet())
     }

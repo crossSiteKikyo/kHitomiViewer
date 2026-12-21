@@ -23,14 +23,17 @@ enum class RankPeriod(val key: String, val label: String) {
     TODAY("today", "일간"), WEEK("week", "주간"), MONTH("month", "월간"), YEAR("year", "연간")
 }
 
-internal data class FeedIndex(val ids: IntArray, val failedTags: Int = 0)
+internal data class FeedIndex(val ids: IntArray, val failedTags: Int = 0, val next: KoreanCursor? = null)
 
 internal class SubscriptionUnavailable : IOException("No subscription index available")
 
 internal suspend fun OnlineRepository.feedIndex(
     mode: FeedMode, period: RankPeriod, search: OnlineSearch, liked: Set<String>, refresh: Boolean
 ): FeedIndex = withContext(Dispatchers.Default) {
-    if (mode == FeedMode.LATEST) return@withContext FeedIndex(searchIds(search, refresh))
+    if (mode == FeedMode.LATEST) {
+        return@withContext if (search.gid == null && search.indexedNames.isEmpty()) latestPage(null, refresh)
+        else FeedIndex(searchIds(search, refresh))
+    }
     if (mode == FeedMode.SUBSCRIPTIONS && liked.isEmpty()) return@withContext FeedIndex(intArrayOf())
 
     val filter = if (search.indexedNames.isEmpty() && search.gid == null) null
