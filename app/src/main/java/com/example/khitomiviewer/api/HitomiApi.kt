@@ -1,24 +1,18 @@
 package com.example.khitomiviewer.api
 
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
-import io.ktor.client.plugins.defaultRequest
-import io.ktor.client.request.get
-import io.ktor.client.request.headers
-import io.ktor.client.statement.bodyAsText
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
 
-class HitomiApi {
-    val hitomiClient = HttpClient(CIO) {
-        defaultRequest {
-            headers {
-                append("Referer", "https://hitomi.la/")
-            }
-        }
-    }
+internal val cdnBaseUrl = "https://ltn.gold-usergeneratedcontent.net/".toHttpUrl()
 
-    suspend fun getGgjs(): String {
-        val url = "https://ltn.gold-usergeneratedcontent.net/gg.js"
-        val response = hitomiClient.get(url)
-        return response.bodyAsText()
-    }
+class HitomiApi(private val client: OkHttpClient) {
+    internal fun call(path: String) = client.newCall(
+        Request.Builder()
+            .url(cdnBaseUrl.newBuilder().addEncodedPathSegments(path).build())
+            .header("Referer", "https://hitomi.la/")
+            .build()
+    )
+
+    suspend fun getGgjs(): String = call("gg.js").awaitBytes().decodeToString()
 }

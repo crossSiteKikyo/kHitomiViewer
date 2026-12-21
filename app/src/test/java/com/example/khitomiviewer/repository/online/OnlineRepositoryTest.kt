@@ -1,6 +1,7 @@
 package com.example.khitomiviewer.repository.online
 
 import com.example.khitomiviewer.api.HitomiApi
+import com.example.khitomiviewer.api.newHttpClient
 import com.example.khitomiviewer.room.GalleryState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -28,6 +29,7 @@ class OnlineRepositoryTest {
         assertEquals("n/series/a%2Fb-korean.nozomi", tagPath("parody:a/b"))
         assertEquals("n/tag/female:glasses-korean.nozomi", tagPath("female:glasses"))
         assertEquals("n/tag/full%20color-korean.nozomi", tagPath("full color"))
+        assertEquals("n/group/%ED%95%9C%23%3F%25-korean.nozomi", tagPath("group:한#?%"))
     }
 
     @Test fun invalidRefreshPreservesDiskCache() = runBlocking {
@@ -155,9 +157,9 @@ class OnlineRepositoryTest {
     @Test fun liveCompareThumbnailPaths() {
         assumeTrue(System.getenv("KHITOMI_LIVE") == "1")
         runBlocking {
-            val client = HitomiApi().hitomiClient
+            val client = newHttpClient()
             try {
-                val repo = OnlineRepository(client, folder.root)
+                val repo = OnlineRepository(HitomiApi(client), folder.root)
                 val ids = repo.koreanIds()
                 suspend fun batch(ids: List<Int>, html: Boolean) = coroutineScope {
                     ids.map { id ->
@@ -186,7 +188,8 @@ class OnlineRepositoryTest {
                     assertEquals(results.first(), results.last())
                 }
             } finally {
-                client.close()
+                client.connectionPool.evictAll()
+                client.dispatcher.executorService.shutdown()
             }
         }
     }
@@ -194,9 +197,11 @@ class OnlineRepositoryTest {
     @Test fun livePublicIndexAndGallery() {
         assumeTrue(System.getenv("KHITOMI_LIVE") == "1")
         runBlocking {
-            val api = HitomiApi()
+            val client = newHttpClient()
             try {
-                val repo = OnlineRepository(api.hitomiClient, folder.root)
+                val api = HitomiApi(client)
+                val repo = OnlineRepository(api, folder.root)
+                assertTrue(api.getGgjs().isNotBlank())
                 val ids = repo.koreanIds()
                 val type = repo.tagIds("type:doujinshi").toSet()
                 val id = ids.first { it in type }
@@ -222,7 +227,8 @@ class OnlineRepositoryTest {
                     println("${period.key}=${ranking.ids.size}")
                 }
             } finally {
-                api.hitomiClient.close()
+                client.connectionPool.evictAll()
+                client.dispatcher.executorService.shutdown()
             }
         }
     }

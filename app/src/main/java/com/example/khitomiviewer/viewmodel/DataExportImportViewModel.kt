@@ -15,7 +15,7 @@ import com.example.khitomiviewer.repository.GalleryBookmarkInfo
 import com.example.khitomiviewer.repository.TagBookmarkInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.io.IOException
+import java.io.IOException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.encodeToStream

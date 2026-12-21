@@ -6,6 +6,7 @@ import com.example.khitomiviewer.room.UserDatabase
 import com.example.khitomiviewer.PreferenceManager
 import com.example.khitomiviewer.api.GithubApi
 import com.example.khitomiviewer.api.HitomiApi
+import com.example.khitomiviewer.api.newHttpClient
 import com.example.khitomiviewer.repository.online.OnlineRepository
 import com.example.khitomiviewer.repository.online.OnlineFeed
 import com.example.khitomiviewer.repository.online.OnlineLibrary
@@ -35,14 +36,15 @@ class AppRepositories internal constructor(
             return INSTANCE ?: synchronized(this) {
                 INSTANCE?.let { return@synchronized it }
                 val appContext = context.applicationContext
-                val api = HitomiApi()
+                val client = newHttpClient()
+                val api = HitomiApi(client)
                 AppRepositories(
                     appContext,
                     Room.databaseBuilder(appContext, UserDatabase::class.java, "khitomi-user-db").build(),
                     api,
-                    GithubApi(),
+                    GithubApi(client),
                     PreferenceManager(appContext),
-                    OnlineRepository(api.hitomiClient, appContext.cacheDir.resolve("online-v1"))
+                    OnlineRepository(api, appContext.cacheDir.resolve("online-v1"))
                 ).also { INSTANCE = it }
             }
         }

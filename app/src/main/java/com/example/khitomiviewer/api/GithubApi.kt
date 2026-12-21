@@ -1,15 +1,12 @@
 package com.example.khitomiviewer.api
 
 import com.example.khitomiviewer.json.GithubReleasesApi
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
-import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsText
 import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import okhttp3.Request
 
-class GithubApi {
-    val githubClient = HttpClient(CIO)
-    val json = Json {
+class GithubApi(private val client: OkHttpClient) {
+    private val json = Json {
         isLenient = true
         ignoreUnknownKeys = true
         allowSpecialFloatingPointValues = true
@@ -19,8 +16,8 @@ class GithubApi {
 
     suspend fun getLatestRelease(): GithubReleasesApi {
         val url = "https://api.github.com/repos/crossSiteKikyo/kHitomiViewer/releases/latest"
-        val response = githubClient.get(url)
-        val body = response.bodyAsText()
+        val request = Request.Builder().url(url).build()
+        val body = client.newCall(request).awaitBytes().decodeToString()
         return json.decodeFromString<GithubReleasesApi>(body)
     }
 }

@@ -82,9 +82,7 @@ dependencies {
   implementation("io.coil-kt.coil3:coil-gif:3.2.0") // 움짤 표시
   // 네비게이션 사용
   implementation("androidx.navigation:navigation-compose:2.9.0")
-  // ktor http client
-  implementation("io.ktor:ktor-client-core:3.1.3")
-  implementation("io.ktor:ktor-client-cio:3.1.3")
+  implementation("com.squareup.okhttp3:okhttp:4.12.0")
   // jsoup
   implementation("org.jsoup:jsoup:1.20.1")
   // room
@@ -92,8 +90,6 @@ dependencies {
   implementation("androidx.room:room-runtime:$room_version")
   ksp("androidx.room:room-compiler:$room_version")
   // json라이브러리
-  implementation("io.ktor:ktor-client-content-negotiation:3.1.3")
-  implementation("io.ktor:ktor-serialization-kotlinx-json:3.1.3")
   implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
   // 시스템 ui
   implementation("com.google.accompanist:accompanist-systemuicontroller:0.36.0")

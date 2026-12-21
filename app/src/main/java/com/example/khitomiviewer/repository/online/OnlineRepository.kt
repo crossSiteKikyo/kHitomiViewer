@@ -1,11 +1,11 @@
 package com.example.khitomiviewer.repository.online
 
+import com.example.khitomiviewer.api.HitomiApi
+import com.example.khitomiviewer.api.MAX_CDN_REQUESTS
+import com.example.khitomiviewer.api.awaitBytes
+import com.example.khitomiviewer.api.cdnBaseUrl
 import com.example.khitomiviewer.json.GalleryInfo
 import com.example.khitomiviewer.repository.GalleryFullInfo
-import io.ktor.client.HttpClient
-import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsBytes
-import io.ktor.http.encodeURLPathPart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -30,10 +30,8 @@ class OnlineRepository internal constructor(
     maxRequests: Int = 20,
     private val fetch: suspend (String) -> ByteArray
 ) {
-    internal constructor(client: HttpClient, directory: File) : this(OnlineCache(directory), maxRequests = 40, fetch = { path ->
-        val response = client.get("https://ltn.gold-usergeneratedcontent.net/$path")
-        if (response.status.value != 200) throw OnlineHttpException(response.status.value)
-        response.bodyAsBytes()
+    internal constructor(api: HitomiApi, directory: File) : this(OnlineCache(directory), MAX_CDN_REQUESTS, { path ->
+        api.call(path).awaitBytes(::OnlineHttpException)
     })
 
     private val permits = Semaphore(maxRequests)
@@ -113,7 +111,9 @@ internal fun tagPath(name: String): String {
     }
     val term = if (area == "tag") name else value
     require(term.isNotBlank())
-    return "n/$area/${term.encodeURLPathPart()}-korean.nozomi"
+    return cdnBaseUrl.newBuilder()
+        .addPathSegment("n").addPathSegment(area).addPathSegment("$term-korean.nozomi")
+        .build().encodedPath.removePrefix("/")
 }
 
 private fun parseIds(bytes: ByteArray): IntArray {
