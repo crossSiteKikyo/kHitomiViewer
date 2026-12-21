@@ -10,6 +10,7 @@ import okhttp3.HttpUrl
 // Hitomi's suggestion service uses one encoded path segment per character.
 internal fun suggestionUrl(input: String): HttpUrl? {
     val text = input.trim().lowercase()
+    if (text.isEmpty()) return null
     val prefix = text.substringBefore(':', "global")
     val field = when (val key = tagPrefixes[prefix] ?: prefix) {
         "parody" -> "series"
@@ -17,8 +18,11 @@ internal fun suggestionUrl(input: String): HttpUrl? {
         else -> return null
     }
     val term = text.substringAfter(':').trim()
-    if (term.isBlank() || term.length > 100 || term.any { it.isSurrogate() || it.isISOControl() }) return null
-    val path = HttpUrl.Builder().scheme("https").host("tagindex.hitomi.la").addPathSegment(field)
+    if (term.length > 100 || term.any { it.isSurrogate() || it.isISOControl() }) return null
+    val path = HttpUrl.Builder().scheme("https").host("tagindex.hitomi.la")
+    // A bare namespace has its own ranked list, e.g. female: -> /female.json.
+    if (term.isEmpty()) return path.addPathSegment("$field.json").build()
+    path.addPathSegment(field)
     for ((i, char) in term.withIndex()) {
         val segment = when (char) {
             ' ' -> "_"

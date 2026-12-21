@@ -2,6 +2,8 @@ package com.example.khitomiviewer
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.khitomiviewer.repository.AppRepositories
@@ -56,6 +58,31 @@ class OnlineListScreenTest {
             users.clearRecord(id)
             users.setTag("artist:local-only-test", 1, 0)
             users.setTag("full color", 1, 0)
+        }
+    }
+
+    @Test fun onlinePrefixRanking() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("suggestions") == "true")
+        rule.waitUntil(30000) {
+            rule.onAllNodesWithContentDescription("온라인 검색").fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithContentDescription("온라인 검색").performClick()
+        val field = rule.onNode(hasText("태그 또는 키워드 검색") and hasSetTextAction())
+        val options = rule.onAllNodes(SemanticsMatcher("tag suggestion") {
+            it.config.getOrNull(SemanticsActions.OnClick)?.label == "검색 조건에 추가"
+        })
+        for (query in listOf("female", "female:")) {
+            field.performTextReplacement(query)
+            val expected = kotlinx.coroutines.runBlocking {
+                AppRepositories.get(rule.activity).online.suggestTags(query)
+            }
+            check(expected.isNotEmpty())
+            rule.waitUntil(10000) {
+                val rows = options.fetchSemanticsNodes()
+                rows.size >= expected.size && expected.indices.all { i ->
+                    hasText(expected[i], substring = true).matches(rows[i])
+                }
+            }
         }
     }
 

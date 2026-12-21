@@ -17,7 +17,12 @@ class TagSuggestionsTest {
         assertEquals("/series/p/o/k.json", suggestionUrl("패러디: Pok")?.encodedPath)
         assertEquals("/female/g/l.json", suggestionUrl("여성:gl")?.encodedPath)
         assertEquals("/global/a/_/b/slash/dot/%23.json", suggestionUrl("a b/.#")?.encodedPath)
-        assertNull(suggestionUrl("artist:"))
+        assertEquals("/global/f/e/m/a/l/e.json", suggestionUrl("female")?.encodedPath)
+        assertEquals("/female.json", suggestionUrl("female:")?.encodedPath)
+        assertEquals("/female.json", suggestionUrl("여성: ")?.encodedPath)
+        assertEquals("/artist.json", suggestionUrl("artist:")?.encodedPath)
+        assertEquals("/series.json", suggestionUrl("parody:")?.encodedPath)
+        assertNull(suggestionUrl("  "))
         assertNull(suggestionUrl("unknown:foo"))
     }
 
