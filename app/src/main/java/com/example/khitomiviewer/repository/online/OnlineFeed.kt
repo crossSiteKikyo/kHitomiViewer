@@ -86,6 +86,12 @@ class OnlineFeed internal constructor(
         dictionary().search(keyword, selected.map { it.name }.toSet())
     }
 
+    internal suspend fun remoteSuggestions(keyword: String) = withContext(Dispatchers.IO) {
+        val names = online.suggestTags(keyword)
+        val labels = dictionary()
+        names.map(labels::tag)
+    }
+
     internal suspend fun batch(
         ids: IntArray, preferences: FeedPreferences, refresh: Boolean, search: OnlineSearch
     ): List<GalleryFullDto> = withContext(Dispatchers.IO) {

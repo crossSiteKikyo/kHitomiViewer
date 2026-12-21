@@ -26,6 +26,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.khitomiviewer.repository.online.OnlineSearch
 import com.example.khitomiviewer.repository.online.FeedMode
 import com.example.khitomiviewer.repository.online.tagPrefixes
+import com.example.khitomiviewer.repository.online.mergeSuggestions
+import kotlinx.coroutines.withTimeoutOrNull
 import com.example.khitomiviewer.room.entity.Tag
 import com.example.khitomiviewer.ui.tag.FilteredTag
 import com.example.khitomiviewer.viewmodel.OnlineListViewModel
@@ -51,12 +53,25 @@ internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, cha
         if (keyword.isEmpty()) return@LaunchedEffect
         delay(150)
         try {
-            matches = model.suggestions(keyword, selected)
+            matches = model.suggestions(keyword, selected).takeIf { it.isNotEmpty() }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             failed = true
         }
+        delay(150)
+        try {
+            val remote = withTimeoutOrNull(3000) { model.remoteSuggestions(keyword) }.orEmpty()
+            if (remote.isNotEmpty()) {
+                matches = mergeSuggestions(matches.orEmpty(), remote, selected)
+                failed = false
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: java.io.IOException) {
+            // Missing prefixes (404) and offline lookups leave local suggestions usable.
+        }
+        if (matches == null) matches = emptyList()
     }
 
     fun add(tag: Tag) {

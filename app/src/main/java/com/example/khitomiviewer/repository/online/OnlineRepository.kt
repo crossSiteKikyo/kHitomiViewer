@@ -16,6 +16,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl
 import org.jsoup.Jsoup
 import java.io.File
 import java.io.IOException
@@ -30,10 +31,12 @@ class OnlineRepository internal constructor(
     maxRequests: Int = 20,
     private val fetchPage: suspend (Int) -> KoreanPage = { error("No range provider") },
     private val fetchRange: suspend (String, LongRange) -> ByteArray = { _, _ -> error("No index provider") },
+    private val fetchSuggestions: suspend (HttpUrl) -> ByteArray = { error("No tag suggestion provider") },
     private val fetch: suspend (String) -> ByteArray
 ) {
     internal constructor(api: HitomiApi, directory: File) : this(
         OnlineCache(directory), MAX_CDN_REQUESTS, api::fetchKoreanPage, api::fetchIndexRange,
+        { path -> api.call(path).awaitBytes(::OnlineHttpException) },
         { path -> api.call(path).awaitBytes(::OnlineHttpException) }
     )
 
@@ -62,6 +65,13 @@ class OnlineRepository internal constructor(
         // Cache the first range separately. Later offsets belong to the current scroll session.
         cache.get("$KOREAN_INDEX:first-$PAGE_IDS", 5 * 60_000L, refresh, ::decodeFirstPage) {
             download { fetchPage(0) }.encode()
+        }
+    }
+
+    internal suspend fun suggestTags(input: String): List<String> = withContext(Dispatchers.IO) {
+        val url = suggestionUrl(input) ?: return@withContext emptyList()
+        cache.get(url.toString(), 30 * 60_000L, false, ::parseSuggestions) {
+            download { fetchSuggestions(url) }
         }
     }
 

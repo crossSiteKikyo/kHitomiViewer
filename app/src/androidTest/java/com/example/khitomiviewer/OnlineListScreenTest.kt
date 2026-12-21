@@ -59,6 +59,23 @@ class OnlineListScreenTest {
         }
     }
 
+    @Test fun selectOnlineSuggestion() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("suggestions") == "true")
+        rule.onNodeWithContentDescription("온라인 검색").performClick()
+        val field = rule.onNode(hasText("태그 또는 키워드 검색") and hasSetTextAction())
+        // The on-device dictionary only has parody: names, never the site's series: prefix.
+        field.performTextReplacement("series:pok")
+        val option = hasText("parody:pokemon", substring = true) and hasClickAction()
+        rule.waitUntil(10000) { rule.onAllNodes(option).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNode(option).performClick()
+        rule.onNodeWithContentDescription("parody:pokemon 삭제").assertExists()
+        field.performTextReplacement("series:pok")
+        rule.waitUntil(10000) {
+            rule.onAllNodesWithText("parody:dragon poker", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNode(option).assertDoesNotExist()
+    }
+
     @Test fun defaultOnlineAndKoreanSearch() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("online") == "true")
         fun waitFor(matcher: SemanticsMatcher) {

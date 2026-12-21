@@ -42,6 +42,8 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
     var search by mutableStateOf(OnlineSearch())
         private set
 
+    suspend fun remoteSuggestions(keyword: String) = feed.remoteSuggestions(keyword)
+
     suspend fun suggestions(keyword: String, selected: List<Tag>): List<Tag> {
         val excluded = selected.map { it.name }.toSet()
         val local = feed.suggestions(keyword, selected)
