@@ -1,68 +1,81 @@
 package com.example.khitomiviewer.ui
 
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Subscriptions
+import androidx.compose.material.icons.outlined.Leaderboard
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.khitomiviewer.viewmodel.OnlineListViewModel
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.example.khitomiviewer.Screen
+import com.example.khitomiviewer.repository.online.FeedMode
 import kotlinx.coroutines.launch
 
 @Composable
 fun BottomBar(navController: NavHostController, verticalScrollState: ScrollState) {
     val coroutineScope = rememberCoroutineScope()
-
-    val navigationTabList = listOf(
-        Screen.Online,
-        Screen.MyGallery,
-        Screen.MyTag,
-        Screen.Menu
-    )
-    // 현재 내비게이션 상태를 관찰 (selectedItem 변수 대신 사용)
     val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = navBackStackEntry?.destination?.route
+    val currentRoute = navBackStackEntry?.destination?.route ?: return
+    // A tag opened from the library can have its own search on top of the home entry.
+    val onlineEntry = remember(navBackStackEntry) { navController.getBackStackEntry(Screen.Online.route) }
+    val activity = LocalActivity.current as ComponentActivity
+    val online: OnlineListViewModel = viewModel(onlineEntry, factory = activity.defaultViewModelProviderFactory)
 
     Row(
         modifier = Modifier
             .navigationBarsPadding()
             .height(50.dp)
     ) {
-        navigationTabList.forEach { screen ->
-            val isSelected = currentRoute?.startsWith(screen.route.split("/")[0]) == true
-
+        @Composable
+        fun destination(screen: Screen, route: String = screen.route) {
+            val selected = currentRoute == screen.route
             NavigationBarItem(
-                alwaysShowLabel = false,
-                label = null,
-                selected = isSelected,
+                selected = selected,
                 icon = { Icon(screen.icon, contentDescription = screen.title) },
                 onClick = {
-                    val targetRoute =
-                        when (screen) {
-                            is Screen.MyGallery -> screen.createRoute()
-                            is Screen.MyTag -> screen.createRoute()
-                            else -> screen.route
-                        }
-
-                    if (!isSelected) {
-                        if (screen == Screen.Online) {
-                            navController.popBackStack(Screen.Online.route, inclusive = false)
-                        } else navController.navigate(targetRoute)
+                    if (!selected) {
+                        navController.navigate(route)
                         coroutineScope.launch { verticalScrollState.scrollTo(0) }
                     }
                 }
             )
         }
+
+        destination(Screen.MyGallery, Screen.MyGallery.createRoute())
+        destination(Screen.MyTag, Screen.MyTag.createRoute())
+        // The three feeds share one navigation entry and its search conditions.
+        for (target in listOf(FeedMode.SUBSCRIPTIONS, FeedMode.LATEST, FeedMode.RANKING)) {
+            val icon = when (target) {
+                FeedMode.SUBSCRIPTIONS -> Icons.Outlined.Subscriptions
+                FeedMode.LATEST -> Screen.Online.icon
+                FeedMode.RANKING -> Icons.Outlined.Leaderboard
+            }
+            NavigationBarItem(
+                selected = currentRoute == Screen.Online.route && online.mode == target,
+                icon = { Icon(icon, if (target == FeedMode.LATEST) "홈" else target.label) },
+                onClick = {
+                    online.select(target)
+                    if (currentRoute != Screen.Online.route) {
+                        navController.popBackStack(Screen.Online.route, inclusive = false)
+                        coroutineScope.launch { verticalScrollState.scrollTo(0) }
+                    }
+                }
+            )
+        }
+        destination(Screen.Menu)
     }
 }

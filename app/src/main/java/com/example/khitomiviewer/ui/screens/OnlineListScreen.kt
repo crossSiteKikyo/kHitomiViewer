@@ -136,18 +136,12 @@ fun OnlineListScreen(
                 if (nav.previousBackStackEntry != null || model.search.active || model.mode != FeedMode.LATEST) IconButton(onClick = back) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, "뒤로")
                 }
-                Text(Screen.Online.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text(if (model.mode == FeedMode.LATEST) Screen.Online.title else model.mode.label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 IconButton(onClick = { editing = true }) {
                     Icon(Icons.Default.Search, "온라인 검색")
                 }
                 IconButton(onClick = refresh, enabled = !model.refreshing) {
                     Icon(Icons.Default.Refresh, "온라인 목록 새로고침")
-                }
-            }
-            PrimaryTabRow(selectedTabIndex = model.mode.ordinal) {
-                FeedMode.entries.forEach { mode ->
-                    Tab(selected = model.mode == mode, onClick = { model.select(mode) },
-                        text = { Text(mode.label) })
                 }
             }
             if (model.mode == FeedMode.RANKING) {

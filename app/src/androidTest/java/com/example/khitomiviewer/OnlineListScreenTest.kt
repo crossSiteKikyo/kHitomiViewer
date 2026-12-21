@@ -103,6 +103,35 @@ class OnlineListScreenTest {
         rule.onNode(option).assertDoesNotExist()
     }
 
+    @Test fun bottomBarKeepsSearch() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("online") == "true")
+        rule.waitUntil(30000) {
+            rule.onAllNodesWithContentDescription("온라인 검색").fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithContentDescription("홈").assertIsSelected()
+        rule.onNodeWithContentDescription("온라인 검색").performClick()
+        val field = rule.onNode(hasText("태그 또는 키워드 검색") and hasSetTextAction())
+        field.performTextReplacement("풀 컬러")
+        val option = hasText("full color", substring = true) and hasClickAction()
+        rule.waitUntil(10000) { rule.onAllNodes(option).fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodes(option)[0].performClick()
+        field.performTextReplacement("여름")
+        rule.onNodeWithText("검색").performClick()
+        for (target in listOf("구독", "랭킹", "홈")) {
+            if (target == "랭킹") {
+                rule.onNodeWithContentDescription("좋아요한 태그들").performClick()
+                rule.onNodeWithContentDescription("좋아요한 태그들").assertIsSelected()
+            }
+            rule.onNodeWithContentDescription(target).performClick()
+            rule.onNodeWithContentDescription(target).assertIsSelected()
+            rule.waitUntil(10000) {
+                rule.onAllNodesWithTag("selected:full color").fetchSemanticsNodes().isNotEmpty()
+            }
+            rule.onNodeWithText("키워드 · 여름").assertExists()
+            if (target == "랭킹") rule.onNodeWithText("주간").assertIsSelected()
+        }
+    }
+
     @Test fun defaultOnlineAndKoreanSearch() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("online") == "true")
         fun waitFor(matcher: SemanticsMatcher) {
@@ -201,7 +230,7 @@ class OnlineListScreenTest {
             rule.onNodeWithText("닫기").performClick()
         }
         rule.waitUntil(45000) { size() > 0 }
-        rule.onNodeWithText("랭킹").performClick()
+        rule.onNodeWithContentDescription("랭킹").performClick()
         waitFor(hasText("주간") and isSelected())
         rule.waitUntil(45000) { size() > 0 }
         rule.onNode(glasses).assertExists()
@@ -223,7 +252,7 @@ class OnlineListScreenTest {
         rule.waitUntil(45000) { size() >= 20 }
         if (testSubscriptions) {
             check(users.export().tags.isEmpty()) { "Use an isolated emulator with no personal tags" }
-            rule.onNodeWithText("구독").performClick()
+            rule.onNodeWithContentDescription("구독").performClick()
             waitFor(hasText("태그를 길게 눌러", substring = true))
             try {
                 users.setTag("full color", 2, 1L)
@@ -234,7 +263,7 @@ class OnlineListScreenTest {
             }
             waitFor(hasText("태그를 길게 눌러", substring = true))
         }
-        rule.onNodeWithText("최신순").performClick()
+        rule.onNodeWithContentDescription("홈").performClick()
         rule.waitUntil(45000) { size() >= 20 }
         rule.onNodeWithText("기존 목록").assertDoesNotExist()
     }
