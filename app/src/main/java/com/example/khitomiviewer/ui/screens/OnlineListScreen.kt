@@ -175,9 +175,9 @@ fun OnlineListScreen(
                                 onClick = { model.submit(query.copy(tags = query.tags - tag)) },
                                 label = { Text((if (korean) tag.koreanName ?: tag.name else tag.name) + " ×") })
                         }
-                        if (query.title.isNotBlank()) {
-                            InputChip(selected = true, onClick = { model.submit(query.copy(title = "")) },
-                                label = { Text("제목 · ${query.title} ×") })
+                        if (query.keywords.isNotBlank()) {
+                            InputChip(selected = true, onClick = { model.submit(query.copy(keywords = "")) },
+                                label = { Text("키워드 · ${query.keywords} ×") })
                         }
                     }
                     TextButton(onClick = { model.submit(OnlineSearch()) }) { Text("전체 해제") }

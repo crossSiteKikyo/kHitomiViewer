@@ -31,12 +31,12 @@ internal suspend fun OnlineRepository.feedIndex(
     mode: FeedMode, period: RankPeriod, search: OnlineSearch, liked: Set<String>, refresh: Boolean
 ): FeedIndex = withContext(Dispatchers.Default) {
     if (mode == FeedMode.LATEST) {
-        return@withContext if (search.gid == null && search.indexedNames.isEmpty()) latestPage(null, refresh)
+        return@withContext if (!search.hasIndexFilter) latestPage(null, refresh)
         else FeedIndex(searchIds(search, refresh))
     }
     if (mode == FeedMode.SUBSCRIPTIONS && liked.isEmpty()) return@withContext FeedIndex(intArrayOf())
 
-    val filter = if (search.indexedNames.isEmpty() && search.gid == null) null
+    val filter = if (!search.hasIndexFilter) null
         else async { searchIds(search, refresh).toHashSet() }
     val base = when {
         mode == FeedMode.RANKING -> FeedIndex(popularIds(period, refresh).distinct().toIntArray())

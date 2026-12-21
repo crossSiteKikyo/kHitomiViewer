@@ -29,10 +29,11 @@ class OnlineRepository internal constructor(
     private val cache: OnlineCache,
     maxRequests: Int = 20,
     private val fetchPage: suspend (Int) -> KoreanPage = { error("No range provider") },
+    private val fetchRange: suspend (String, LongRange) -> ByteArray = { _, _ -> error("No index provider") },
     private val fetch: suspend (String) -> ByteArray
 ) {
     internal constructor(api: HitomiApi, directory: File) : this(
-        OnlineCache(directory), MAX_CDN_REQUESTS, api::fetchKoreanPage,
+        OnlineCache(directory), MAX_CDN_REQUESTS, api::fetchKoreanPage, api::fetchIndexRange,
         { path -> api.call(path).awaitBytes(::OnlineHttpException) }
     )
 
@@ -41,6 +42,20 @@ class OnlineRepository internal constructor(
 
     suspend fun koreanIds(refresh: Boolean = false): IntArray =
         load(KOREAN_INDEX, 5, refresh, ::parseIds)
+
+    internal suspend fun keywordVersion(refresh: Boolean) =
+        load("galleriesindex/version", 5, refresh) { bytes ->
+            bytes.decodeToString().trim().takeIf { it.toLongOrNull() != null && it.all(Char::isDigit) }
+                ?: throw InvalidResponse("Invalid keyword index version")
+        }
+
+    // Versioned files are immutable. Include the byte range in both cache keys and locks.
+    internal suspend fun <T> indexRange(path: String, range: LongRange, decode: (ByteArray) -> T): T =
+        withContext(Dispatchers.IO) {
+            cache.get("$path#$range", 86_400_000L, false, decode) {
+                download { fetchRange(path, range) }
+            }
+        }
 
     internal suspend fun koreanPage(offset: Int, refresh: Boolean): KoreanPage = withContext(Dispatchers.IO) {
         if (offset != 0) return@withContext download { fetchPage(offset) }

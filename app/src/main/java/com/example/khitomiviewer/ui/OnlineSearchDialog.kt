@@ -28,7 +28,7 @@ import kotlinx.coroutines.delay
 
 @Composable
 internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, dismiss: () -> Unit) {
-    var title by remember { mutableStateOf(model.search.title) }
+    var keywords by remember { mutableStateOf(model.search.keywords) }
     var gid by remember { mutableStateOf(model.search.gid?.toString().orEmpty()) }
     val invalidId = gid.isNotEmpty() && (gid.toIntOrNull() ?: 0) <= 0
     var selected by remember { mutableStateOf(model.search.tags) }
@@ -55,7 +55,7 @@ internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, dis
 
     fun submit() {
         if (invalidId || keyword.isNotEmpty()) return
-        model.submit(OnlineSearch(selected, title.trim(), gid.toIntOrNull()))
+        model.submit(OnlineSearch(selected, keywords.trim(), gid.toIntOrNull()))
         dismiss()
     }
 
@@ -67,7 +67,7 @@ internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, dis
                     Text("온라인 검색", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                     TextButton(onClick = {
                         selected = emptyList()
-                        title = ""
+                        keywords = ""
                         gid = ""
                         input = ""
                     }) { Text("초기화") }
@@ -117,8 +117,9 @@ internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, dis
                         }
                     }
                     OutlinedTextField(
-                        title, { title = it }, Modifier.fillMaxWidth(),
-                        label = { Text("제목 부분 검색") }, singleLine = true,
+                        keywords, { keywords = it }, Modifier.fillMaxWidth(),
+                        label = { Text("키워드 검색") }, singleLine = true,
+                        supportingText = { Text("제목·태그 등에서 검색해요. 띄어쓰기로 구분한 단어를 모두 포함합니다.") },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { if (keyword.isEmpty()) submit() })
                     )

@@ -33,8 +33,8 @@ class FeedIndexTest {
         }) { error("Unexpected full index request") }
         val home = repo.feedIndex(FeedMode.LATEST, RankPeriod.WEEK, OnlineSearch(), emptySet(), false)
         assertArrayEquals(intArrayOf(4, 8, 4, 1), home.ids)
-        val title = repo.feedIndex(FeedMode.LATEST, RankPeriod.WEEK, OnlineSearch(title = "test"), emptySet(), false)
-        assertArrayEquals(home.ids, title.ids)
+        val missing = OnlineSearch(listOf(Tag(name = "group:null")))
+        assertArrayEquals(home.ids, repo.feedIndex(FeedMode.LATEST, RankPeriod.WEEK, missing, emptySet(), false).ids)
     }
 
     @Test fun tagSearchUsesFirstSelectedIndexOrderEvenWhenItIsLarger() = runBlocking {

@@ -107,7 +107,6 @@ internal suspend fun fetchRows(
             try {
                 val info = online.info(id, refresh)
                 val type = preferences.types[info.type] ?: return@async null
-                if (!info.title.contains(search.title, ignoreCase = true)) return@async null
                 val names = info.tagNames()
                 if (!names.containsAll(search.names)) return@async null
                 if (!preferences.acceptsTags(names)) return@async null

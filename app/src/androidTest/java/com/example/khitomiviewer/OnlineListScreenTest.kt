@@ -82,6 +82,13 @@ class OnlineListScreenTest {
         waitFor(hasText("그리드3") and isNotEnabled())
         waitFor(hasContentDescription("thumbnail"))
         rule.onNodeWithContentDescription("온라인 검색").performClick()
+        rule.onNode(hasText("키워드 검색") and hasSetTextAction()).performTextReplacement("여름")
+        rule.onNodeWithText("검색").performClick()
+        waitFor(hasText("키워드 · 여름 ×"))
+        rule.waitUntil(45000) { size() >= 20 }
+        rule.onNodeWithText("키워드 · 여름 ×").performClick()
+        rule.waitUntil(45000) { size() >= 20 }
+        rule.onNodeWithContentDescription("온라인 검색").performClick()
         val field = rule.onAllNodes(hasSetTextAction())[0]
         for ((keyword, canonical) in listOf("풀 컬러" to "full color", "여성:안경" to "female:glasses")) {
             field.performTextReplacement(keyword)

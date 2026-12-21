@@ -71,14 +71,13 @@ class OnlineFeedTest {
         assertTrue(repo.searchIds(OnlineSearch(tags + Tag(name = "parody:b")), false).isEmpty())
     }
 
-    @Test fun checkTitleAndAllTagsBeforeThumbnails() = runBlocking {
+    @Test fun keywordMatchesOutsideTitleStillRequireAllTags() = runBlocking {
         val repo = repo()
         val tags = listOf(Tag(name = "artist:a"), Tag(name = "group:null"))
         val ids = intArrayOf(9, 8, 7, 6, 5)
-        assertTrue(fetchRows(repo, ids, prefs, false, OnlineSearch(tags, "other")).isEmpty())
         assertTrue(fetchRows(repo, ids, prefs, false, OnlineSearch(tags + Tag(name = "extra"))).isEmpty())
         assertTrue(calls.none { it.endsWith(".html") })
-        val rows = fetchRows(repo, ids, prefs, false, OnlineSearch(tags, "T"))
+        val rows = fetchRows(repo, ids, prefs, false, OnlineSearch(tags, "other"))
         assertEquals(listOf(8L, 5L), rows.map { it.gId })
     }
 
