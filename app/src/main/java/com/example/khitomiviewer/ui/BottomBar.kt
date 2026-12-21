@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Subscriptions
-import androidx.compose.material.icons.outlined.Leaderboard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.runtime.Composable
@@ -57,18 +56,17 @@ fun BottomBar(navController: NavHostController, verticalScrollState: ScrollState
 
         destination(Screen.MyGallery, Screen.MyGallery.createRoute())
         destination(Screen.MyTag, Screen.MyTag.createRoute())
-        // The three feeds share one navigation entry and its search conditions.
-        for (target in listOf(FeedMode.SUBSCRIPTIONS, FeedMode.LATEST, FeedMode.RANKING)) {
-            val icon = when (target) {
-                FeedMode.SUBSCRIPTIONS -> Icons.Outlined.Subscriptions
-                FeedMode.LATEST -> Screen.Online.icon
-                FeedMode.RANKING -> Icons.Outlined.Leaderboard
-            }
+        @Composable
+        fun feedButton(subscription: Boolean) {
+            val isSubscription = online.mode == FeedMode.SUBSCRIPTIONS
             NavigationBarItem(
-                selected = currentRoute == Screen.Online.route && online.mode == target,
-                icon = { Icon(icon, if (target == FeedMode.LATEST) "홈" else target.label) },
+                selected = currentRoute == Screen.Online.route && isSubscription == subscription,
+                icon = {
+                    if (subscription) Icon(Icons.Outlined.Subscriptions, "구독")
+                    else Icon(Screen.Online.icon, "홈")
+                },
                 onClick = {
-                    online.select(target)
+                    if (subscription) online.select(FeedMode.SUBSCRIPTIONS) else online.selectHome()
                     if (currentRoute != Screen.Online.route) {
                         navController.popBackStack(Screen.Online.route, inclusive = false)
                         coroutineScope.launch { verticalScrollState.scrollTo(0) }
@@ -76,6 +74,8 @@ fun BottomBar(navController: NavHostController, verticalScrollState: ScrollState
                 }
             )
         }
+        feedButton(subscription = false)
+        feedButton(subscription = true)
         destination(Screen.Menu)
     }
 }

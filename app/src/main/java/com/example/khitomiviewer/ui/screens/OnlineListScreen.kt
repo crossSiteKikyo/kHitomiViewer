@@ -8,6 +8,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.foundation.horizontalScroll
@@ -19,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -116,35 +119,37 @@ fun OnlineListScreen(
     val back: () -> Unit = {
         when {
             model.search.active -> model.submit(OnlineSearch())
-            model.mode != FeedMode.LATEST -> model.select(FeedMode.LATEST)
+            model.mode == FeedMode.SUBSCRIPTIONS -> model.selectHome()
             else -> nav.popBackStack()
         }
     }
-    BackHandler(enabled = !editing && (model.search.active || model.mode != FeedMode.LATEST), onBack = back)
+    BackHandler(enabled = !editing && (model.search.active || model.mode == FeedMode.SUBSCRIPTIONS), onBack = back)
 
     ProvideGalleryViewModelKey(GalleryViewModelKeys.ONLINE) {
         if (editing) OnlineSearchDialog(model, korean, ::changeTag) { editing = false }
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (nav.previousBackStackEntry != null || model.search.active || model.mode != FeedMode.LATEST) IconButton(onClick = back) {
+                if (nav.previousBackStackEntry != null || model.search.active || model.mode == FeedMode.SUBSCRIPTIONS) IconButton(onClick = back) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, "뒤로")
                 }
-                Text(if (model.mode == FeedMode.LATEST) Screen.Online.title else model.mode.label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                val subscription = model.mode == FeedMode.SUBSCRIPTIONS
+                val period = model.period.takeIf { model.mode == FeedMode.RANKING }
+                Text(
+                    if (subscription) model.mode.label else sortLabel(period),
+                    Modifier.weight(1f), style = MaterialTheme.typography.titleMedium
+                )
                 IconButton(onClick = { editing = true }) {
                     Icon(Icons.Default.Search, "온라인 검색")
+                }
+                if (!subscription) {
+                    HomeSortMenu(period) { choice ->
+                        if (choice == null) model.select(FeedMode.LATEST)
+                        else model.select(FeedMode.RANKING, choice)
+                    }
                 }
                 GalleryListUiSelect(layout, app::setGalleryListUi)
                 IconButton(onClick = refresh, enabled = !feed.refreshing) {
                     Icon(Icons.Default.Refresh, "온라인 목록 새로고침")
-                }
-            }
-            if (model.mode == FeedMode.RANKING) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    RankPeriod.entries.forEach { period ->
-                        FilterChip(selected = model.period == period,
-                            onClick = { model.select(FeedMode.RANKING, period) },
-                            label = { Text(period.label) })
-                    }
                 }
             }
             if (model.mode == FeedMode.SUBSCRIPTIONS && feed.failedTags > 0) {
@@ -221,6 +226,37 @@ fun OnlineListScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+private fun sortLabel(period: RankPeriod?) = period?.let { "인기순 (${it.label})" } ?: "최신순"
+
+@Composable
+private fun HomeSortMenu(current: RankPeriod?, onSelect: (RankPeriod?) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(
+            onClick = { expanded = true },
+            modifier = Modifier.semantics { stateDescription = sortLabel(current) }
+        ) {
+            Icon(Icons.AutoMirrored.Filled.Sort, "정렬 기준")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            for (period in listOf(null) + RankPeriod.entries) {
+                val checked = period == current
+                DropdownMenuItem(
+                    modifier = Modifier.semantics { selected = checked },
+                    text = { Text(sortLabel(period)) },
+                    trailingIcon = {
+                        if (checked) Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary)
+                    },
+                    onClick = {
+                        expanded = false
+                        onSelect(period)
+                    }
+                )
             }
         }
     }

@@ -56,10 +56,15 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
     var likedCount by mutableStateOf(0)
         private set
 
+    private var homeMode = FeedMode.LATEST
+
+    fun selectHome() = select(homeMode)
+
     fun select(next: FeedMode, nextPeriod: RankPeriod = period) {
         if (mode == next && period == nextPeriod) return
         if (period != nextPeriod) feeds.remove(FeedMode.RANKING)?.cancel()
         period = nextPeriod
+        if (next != FeedMode.SUBSCRIPTIONS) homeMode = next
         mode = next
         feeds.getOrPut(next) { FeedState(next) }
         resumeFeed()

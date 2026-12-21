@@ -14,6 +14,18 @@ import org.junit.Test
 class OnlineListScreenTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
+    private fun selectSort(label: String) {
+        val sort = hasContentDescription("정렬 기준")
+        rule.onNode(sort).performClick()
+        rule.onNode(hasText(label) and hasClickAction()).performScrollTo().performClick()
+        rule.waitUntil(10000) {
+            rule.onAllNodes(sort and hasStateDescription(label)).fetchSemanticsNodes().isNotEmpty() &&
+                rule.onAllNodes(hasText(label) and hasClickAction()).fetchSemanticsNodes().isEmpty()
+        }
+        rule.onNodeWithText(label).assertExists()
+        rule.onNodeWithContentDescription("홈").assertIsSelected()
+    }
+
     private fun selectLayout(label: String) {
         val button = hasContentDescription("목록 유형")
         rule.waitUntil(30000) { rule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty() }
@@ -53,7 +65,7 @@ class OnlineListScreenTest {
             users.setGallery(id, 2, 100)
             users.read(id, 7)
             users.setTag("artist:local-only-test", 0, 200)
-            waitFor("온라인 목록")
+            waitFor("최신순")
             rule.onNodeWithContentDescription("좋아요한 갤러리들").performClick()
             waitFor("gid $id · 마지막 7페이지")
             waitFor("좋아요 해제")
@@ -73,7 +85,7 @@ class OnlineListScreenTest {
             }
             rule.onAllNodesWithContentDescription("thumbnail")[0].performClick()
             rule.waitUntil(30000) { rule.onAllNodesWithTag("selected:full color").fetchSemanticsNodes().isNotEmpty() }
-            waitFor("온라인 목록")
+            waitFor("최신순")
         } finally {
             users.setGallery(id, 1, 0)
             users.clearRecord(id)
@@ -163,13 +175,15 @@ class OnlineListScreenTest {
             .substringAfterLast(" ").removeSuffix("건").toInt()
         fun position() = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
         fun select(tab: String) {
-            rule.onNodeWithContentDescription(tab).performClick()
-            rule.onNodeWithContentDescription(tab).assertIsSelected()
+            val button = if (tab == "구독") "구독" else "홈"
+            rule.onNodeWithContentDescription(button).performClick()
+            rule.onNodeWithContentDescription(button).assertIsSelected()
+            if (button == "홈") selectSort(tab)
         }
         try {
             users.setTag("full color", 2, 1L)
             selectLayout("확장")
-            val tabs = listOf("홈", "구독", "랭킹")
+            val tabs = listOf("최신순", "구독", "인기순 (주간)")
             val saved = tabs.mapIndexed { index, tab ->
                 select(tab)
                 rule.waitUntil(45000) { size() >= 20 }
@@ -209,8 +223,10 @@ class OnlineListScreenTest {
         rule.onAllNodes(option)[0].performClick()
         field.performTextReplacement("여름")
         rule.onNodeWithText("검색").performClick()
-        for (target in listOf("구독", "랭킹", "홈")) {
-            if (target == "랭킹") {
+        rule.onNodeWithContentDescription("랭킹").assertDoesNotExist()
+        selectSort("인기순 (주간)")
+        for (target in listOf("구독", "홈")) {
+            if (target == "홈") {
                 rule.onNodeWithContentDescription("좋아요한 태그들").performClick()
                 rule.onNodeWithContentDescription("좋아요한 태그들").assertIsSelected()
             }
@@ -220,7 +236,8 @@ class OnlineListScreenTest {
                 rule.onAllNodesWithTag("selected:full color").fetchSemanticsNodes().isNotEmpty()
             }
             rule.onNodeWithText("키워드 · 여름").assertExists()
-            if (target == "랭킹") rule.onNodeWithText("주간").assertIsSelected()
+            if (target == "홈") rule.onNodeWithText("인기순 (주간)").assertExists()
+            else rule.onNodeWithContentDescription("정렬 기준").assertDoesNotExist()
         }
     }
 
@@ -229,7 +246,7 @@ class OnlineListScreenTest {
         fun waitFor(matcher: SemanticsMatcher) {
             rule.waitUntil(45000) { rule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
         }
-        waitFor(hasText("온라인 목록"))
+        waitFor(hasText("최신순"))
         selectLayout("확장")
         val list = rule.onNode(hasScrollToIndexAction())
         fun size() = list.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
@@ -319,8 +336,7 @@ class OnlineListScreenTest {
             rule.onNodeWithText("닫기").performClick()
         }
         rule.waitUntil(45000) { size() > 0 }
-        rule.onNodeWithContentDescription("랭킹").performClick()
-        waitFor(hasText("주간") and isSelected())
+        selectSort("인기순 (주간)")
         rule.waitUntil(45000) { size() > 0 }
         rule.onNode(glasses).assertExists()
         rule.onNodeWithTag("selected:full color").assertExists()
@@ -334,10 +350,9 @@ class OnlineListScreenTest {
         rule.onNodeWithContentDescription("full color 삭제").assertExists()
         rule.onNodeWithText("초기화").performClick()
         rule.onNodeWithText("검색").performClick()
-        rule.onNodeWithText("일간").performClick()
-        rule.onNodeWithText("월간").performClick()
-        rule.onNodeWithText("연간").performClick()
-        waitFor(hasText("연간") and isSelected())
+        selectSort("인기순 (일간)")
+        selectSort("인기순 (월간)")
+        selectSort("인기순 (연간)")
         rule.waitUntil(45000) { size() >= 20 }
         if (testSubscriptions) {
             check(users.export().tags.isEmpty()) { "Use an isolated emulator with no personal tags" }
