@@ -28,11 +28,10 @@ import kotlinx.coroutines.delay
 
 @Composable
 internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, dismiss: () -> Unit) {
-    var keywords by remember { mutableStateOf(model.search.keywords) }
+    var input by remember { mutableStateOf(model.search.keywords) }
     var gid by remember { mutableStateOf(model.search.gid?.toString().orEmpty()) }
     val invalidId = gid.isNotEmpty() && (gid.toIntOrNull() ?: 0) <= 0
     var selected by remember { mutableStateOf(model.search.tags) }
-    var input by remember { mutableStateOf("") }
     val keyword = input.trim()
     var matches by remember(keyword, selected) { mutableStateOf<List<Tag>?>(null) }
     var failed by remember(keyword, selected) { mutableStateOf(false) }
@@ -54,8 +53,8 @@ internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, dis
     }
 
     fun submit() {
-        if (invalidId || keyword.isNotEmpty()) return
-        model.submit(OnlineSearch(selected, keywords.trim(), gid.toIntOrNull()))
+        if (invalidId) return
+        model.submit(OnlineSearch(selected, keyword, gid.toIntOrNull()))
         dismiss()
     }
 
@@ -67,22 +66,39 @@ internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, dis
                     Text("온라인 검색", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                     TextButton(onClick = {
                         selected = emptyList()
-                        keywords = ""
                         gid = ""
                         input = ""
                     }) { Text("초기화") }
-                    Button(onClick = ::submit, enabled = keyword.isEmpty() && !invalidId) { Text("검색") }
+                    Button(onClick = ::submit, enabled = !invalidId) { Text("검색") }
                 }
+                OutlinedTextField(
+                    input, { input = it }, Modifier.fillMaxWidth(),
+                    label = { Text("태그 또는 키워드 검색") }, singleLine = true,
+                    placeholder = { Text("한글 또는 원어로 입력") },
+                    trailingIcon = {
+                        if (input.isNotEmpty()) {
+                            IconButton(onClick = { input = "" }) {
+                                Icon(Icons.Default.Close, "검색어 지우기")
+                            }
+                        }
+                    },
+                    supportingText = { Text("추천을 선택하면 태그로 추가되고, 바로 검색하면 키워드로 찾아요.") },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { submit() })
+                )
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        input, { input = it }, Modifier.fillMaxWidth(),
-                        label = { Text("태그 검색") }, singleLine = true,
-                        placeholder = { Text("한글 또는 원어로 입력") },
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = {
-                            matches?.singleOrNull()?.let(::add)
-                        })
-                    )
+                    if (selected.isNotEmpty()) {
+                        Text("선택한 태그 모두 포함 (AND) · ${selected.size}개", style = MaterialTheme.typography.labelLarge)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            selected.forEach { tag ->
+                                InputChip(
+                                    selected = true, onClick = { selected = selected - tag },
+                                    label = { Text(if (korean) tag.koreanName ?: tag.name else tag.name) },
+                                    trailingIcon = { Icon(Icons.Default.Close, "${tag.name} 삭제") }
+                                )
+                            }
+                        }
+                    }
                     if (keyword.isEmpty()) {
                         Row(Modifier.horizontalScroll(rememberScrollState())) {
                             for ((label, prefix) in tagPrefixes) {
@@ -90,10 +106,11 @@ internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, dis
                             }
                         }
                     } else {
-                        Text("목록에서 태그를 선택하세요", style = MaterialTheme.typography.bodySmall)
+                        Text("추천 태그", style = MaterialTheme.typography.labelLarge)
                         when {
-                            failed -> Text("추천 태그를 불러오지 못했습니다.")
+                            failed -> Text("추천 태그를 불러오지 못했어요. 키워드 검색은 가능해요.")
                             matches == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                            matches.isNullOrEmpty() -> Text("일치하는 추천 태그가 없어요.", style = MaterialTheme.typography.bodySmall)
                             else -> matches.orEmpty().forEach { tag ->
                                 Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.CenterStart) {
                                     FilteredTag(tag) { add(tag) }
@@ -106,23 +123,6 @@ internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, dis
                             }
                         }
                     }
-                    Text("선택한 태그 모두 포함 (AND) · ${selected.size}개", style = MaterialTheme.typography.labelLarge)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        selected.forEach { tag ->
-                            InputChip(
-                                selected = true, onClick = { selected = selected - tag },
-                                label = { Text(if (korean) tag.koreanName ?: tag.name else tag.name) },
-                                trailingIcon = { Icon(Icons.Default.Close, "${tag.name} 삭제") }
-                            )
-                        }
-                    }
-                    OutlinedTextField(
-                        keywords, { keywords = it }, Modifier.fillMaxWidth(),
-                        label = { Text("키워드 검색") }, singleLine = true,
-                        supportingText = { Text("제목·태그 등에서 검색해요. 띄어쓰기로 구분한 단어를 모두 포함합니다.") },
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { if (keyword.isEmpty()) submit() })
-                    )
                     if (model.mode != FeedMode.SUBSCRIPTIONS) {
                         Text("유형 · 변경 즉시 적용", style = MaterialTheme.typography.labelLarge)
                         SelectType()

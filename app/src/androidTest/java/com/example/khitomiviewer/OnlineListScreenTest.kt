@@ -82,21 +82,31 @@ class OnlineListScreenTest {
         waitFor(hasText("그리드3") and isNotEnabled())
         waitFor(hasContentDescription("thumbnail"))
         rule.onNodeWithContentDescription("온라인 검색").performClick()
-        rule.onNode(hasText("키워드 검색") and hasSetTextAction()).performTextReplacement("여름")
+        val field = rule.onNode(hasText("태그 또는 키워드 검색") and hasSetTextAction())
+        field.performTextReplacement("여름")
         rule.onNodeWithText("검색").performClick()
         waitFor(hasText("키워드 · 여름 ×"))
         rule.waitUntil(45000) { size() >= 20 }
-        rule.onNodeWithText("키워드 · 여름 ×").performClick()
-        rule.waitUntil(45000) { size() >= 20 }
         rule.onNodeWithContentDescription("온라인 검색").performClick()
-        val field = rule.onAllNodes(hasSetTextAction())[0]
-        for ((keyword, canonical) in listOf("풀 컬러" to "full color", "여성:안경" to "female:glasses")) {
+        field.assert(hasText("여름"))
+        rule.onNodeWithContentDescription("검색어 지우기").performClick()
+        fun selectTag(keyword: String, canonical: String) {
             field.performTextReplacement(keyword)
             val option = hasText(canonical, substring = true) and hasClickAction() and
                 !hasSetTextAction() and !hasText("직접 추가", substring = true)
             waitFor(option)
             rule.onAllNodes(option)[0].performClick()
         }
+        selectTag("풀 컬러", "full color")
+        waitFor(hasText("선택한 태그 모두 포함 (AND) · 1개"))
+        field.performTextReplacement("여름")
+        field.performImeAction()
+        waitFor(hasText("키워드 · 여름 ×"))
+        rule.waitUntil(45000) { size() > 0 }
+        rule.onNodeWithText("키워드 · 여름 ×").performClick()
+        rule.waitUntil(45000) { size() >= 20 }
+        rule.onNodeWithContentDescription("온라인 검색").performClick()
+        selectTag("여성:안경", "female:glasses")
         waitFor(hasText("선택한 태그 모두 포함 (AND) · 2개"))
         rule.onNodeWithText("검색").performClick()
         waitFor(hasText(" AND "))
