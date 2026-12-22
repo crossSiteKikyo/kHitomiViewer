@@ -1,19 +1,10 @@
 package com.example.khitomiviewer.ui.tag
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material.icons.outlined.ThumbUp
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.example.khitomiviewer.room.entity.Tag
 import com.example.khitomiviewer.ui.LocalKoreanTags
@@ -29,14 +20,6 @@ fun SubTag(
   isGalleryDialogOpen: MutableState<Boolean>? = null
 ) {
   val tagKorean = LocalKoreanTags.current
-
-  fun tagClick() {
-    navigateToTagSearch(navController, tag)
-    if (isGalleryDetailDialogOpen != null)
-      isGalleryDetailDialogOpen.value = false
-    if (isGalleryDialogOpen != null)
-      isGalleryDialogOpen.value = false
-  }
 
   var name = tag.name
   var bgColor: Color = Color.Gray
@@ -54,26 +37,9 @@ fun SubTag(
     if (tagKorean && tag.koreanName != null)
       name = tag.koreanName
   }
-  Row(
-    modifier = Modifier
-        .background(bgColor)
-        .combinedClickable(
-            onClick = { tagClick() },
-            onLongClick = {
-                dialogViewModel.setTag(tag)
-                isTagDialogOpen.value = true
-            }
-        )
-  ) {
-    Text(
-      name,
-      color = Color.White,
-      modifier = Modifier
-        .padding(horizontal = 2.dp)
-    )
-    if (tag.likeStatus == 2)
-      Icon(Icons.Outlined.ThumbUp, null, tint = Color.White)
-    else if (tag.likeStatus == 0)
-      Icon(Icons.Outlined.Block, null, tint = Color.White)
-  }
+
+  TagLabel(
+    name, Color.White, Modifier.background(bgColor), tag, dialogViewModel,
+    isTagDialogOpen, navController, isGalleryDetailDialogOpen, isGalleryDialogOpen
+  )
 }
