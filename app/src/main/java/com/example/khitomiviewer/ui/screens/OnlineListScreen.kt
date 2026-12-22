@@ -183,6 +183,9 @@ fun OnlineListScreen(
                 isRefreshing = feed.refreshing, onRefresh = refresh,
                 modifier = Modifier.fillMaxSize()
             ) {
+                if (layout == "Extended" && renderScrollExperiment(model, nav, tagDialog, galleryDialog)) {
+                    return@PullToRefreshBox
+                }
                 LazyColumn(
                     state = list, modifier = Modifier.fillMaxSize().semantics {
                         stateDescription = "온라인 목록 ${rows.size}건"
