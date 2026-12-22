@@ -33,6 +33,7 @@ import com.example.khitomiviewer.repository.online.OnlineSearch
 import com.example.khitomiviewer.repository.online.FeedMode
 import com.example.khitomiviewer.repository.online.RankPeriod
 import com.example.khitomiviewer.room.entity.Tag
+import com.example.khitomiviewer.ui.LocalKoreanTags
 import com.example.khitomiviewer.ui.OnlineSearchDialog
 import com.example.khitomiviewer.ui.tag.FilteredTag
 import com.example.khitomiviewer.ui.tag.ONLINE_TAG
@@ -62,7 +63,7 @@ fun OnlineListScreen(
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val layout by app.galleryListUi.collectAsState("Extended")
-    val korean by app.tagKorean.collectAsState(true)
+    val korean = LocalKoreanTags.current
     val columns = GalleryLayout.from(layout).columns
     val feed = model.active
     val list = remember(feed) { LazyListState(feed.firstItem, feed.scrollOffset) }

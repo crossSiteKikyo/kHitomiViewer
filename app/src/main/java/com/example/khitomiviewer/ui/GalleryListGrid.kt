@@ -2,93 +2,57 @@ package com.example.khitomiviewer.ui
 
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.collectAsState
-import com.example.khitomiviewer.room.GalleryFullDto
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.MutableState
+import com.example.khitomiviewer.room.GalleryFullDto
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
 import coil3.request.ImageRequest
 import com.example.khitomiviewer.util.animatedImageLoader
 import com.example.khitomiviewer.util.decodeThumbnail
 import com.example.khitomiviewer.util.hitomiHeaders
-import com.example.khitomiviewer.viewmodel.AppViewModel
 import com.example.khitomiviewer.viewmodel.DialogViewModel
 import com.example.khitomiviewer.viewmodel.HitomiViewModel
-import com.example.khitomiviewer.viewmodel.activityGalleryViewModel
 
 @Composable
 fun GalleryListGrid(
   isGalleryDialogOpen: MutableState<Boolean>,
   isGalleryDetailDialogOpen: MutableState<Boolean>,
   galleries: List<GalleryFullDto>,
-  columns: Int? = null
+  columns: Int
 ) {
   // 전역 viewModel들
   val activity = LocalActivity.current as ComponentActivity
   val hitomiViewModel: HitomiViewModel = viewModel(activity)
   val dialogViewModel: DialogViewModel = viewModel(activity)
-  val appViewModel: AppViewModel = viewModel(activity)
 
-  val isAvifFormat by appViewModel.isAvifFormat.collectAsState(false)
-  val galleryListUi by appViewModel.galleryListUi.collectAsState("Extended")
-  val chunkSize = columns ?: when (galleryListUi) {
-    "Grid5" -> 5
-    "Grid4" -> 4
-    "Grid3" -> 3
-    else -> 2
-  }
-
-
-  val typeColor: Map<String, Long> = remember {
-    mapOf<String, Long>(
-      "doujinshi" to 0xFFCC9999,  // c99
-      "manga" to 0xFFCC99CC,      // c9c
-      "artistcg" to 0xFF99CCCC,  // 9cc
-      "gamecg" to 0xFF9999CC,    // 99c
-      "imageset" to 0xFF999999,  // 999
-      // CC보다 크면 안되고 66보다 작으면 안된다.
-    )
-  }
+  val isAvifFormat = LocalAvifThumbnails.current
+  val chunkSize = columns
   val context = LocalContext.current
 
   if (galleries.isEmpty())

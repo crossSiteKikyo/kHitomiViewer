@@ -1,12 +1,9 @@
 package com.example.khitomiviewer.ui.tag
 
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.ThumbUp
@@ -14,18 +11,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.example.khitomiviewer.room.entity.Tag
-import com.example.khitomiviewer.viewmodel.AppViewModel
+import com.example.khitomiviewer.ui.LocalKoreanTags
 import com.example.khitomiviewer.viewmodel.DialogViewModel
-import kotlinx.serialization.json.Json
 
 @Composable
 fun SubTag(
@@ -36,9 +28,7 @@ fun SubTag(
   isGalleryDetailDialogOpen: MutableState<Boolean>? = null,
   isGalleryDialogOpen: MutableState<Boolean>? = null
 ) {
-  val activity = LocalActivity.current as ComponentActivity
-  val appViewModel: AppViewModel = viewModel(activity)
-  val tagKorean by appViewModel.tagKorean.collectAsState(true)
+  val tagKorean = LocalKoreanTags.current
 
   fun tagClick() {
     navigateToTagSearch(navController, tag)

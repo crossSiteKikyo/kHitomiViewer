@@ -31,11 +31,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,7 +76,7 @@ fun GalleryDialog(
   val dialogViewModel: DialogViewModel = viewModel(activity)
   val hitomiViewModel: HitomiViewModel = viewModel(activity)
   val appViewModel: AppViewModel = viewModel(activity)
-  val isAvifFormat by appViewModel.isAvifFormat.collectAsState(false)
+  val isAvifFormat = LocalAvifThumbnails.current
   val galleryPreviewEnabled by appViewModel.galleryPreviewEnabled.collectAsState(true)
   val galleryStatusChangeEnabled by appViewModel.galleryStatusChangeEnabled.collectAsState(true)
   val galleryRelatedEnabled by appViewModel.galleryRelatedEnabled.collectAsState(true)

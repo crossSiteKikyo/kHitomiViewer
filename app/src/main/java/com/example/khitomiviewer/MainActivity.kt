@@ -52,6 +52,9 @@ import com.example.khitomiviewer.ui.screens.MyGalleryScreen
 import com.example.khitomiviewer.ui.screens.MyTagScreen
 import com.example.khitomiviewer.ui.screens.ViewMangaScreen
 import com.example.khitomiviewer.ui.BottomBar
+import com.example.khitomiviewer.ui.LocalKoreanTags
+import com.example.khitomiviewer.ui.LocalAvifThumbnails
+import com.example.khitomiviewer.ui.LocalGalleryHideMode
 import com.example.khitomiviewer.ui.FloatingActionButton
 import com.example.khitomiviewer.ui.GalleryDetailDialog
 import com.example.khitomiviewer.ui.GalleryDialog
@@ -155,7 +158,14 @@ fun MainApp() {
   val galleryViewModelKey = GalleryViewModelKeys.fromRoute(currentRoute)
   val tagViewModelKey = TagViewModelKeys.fromRoute(currentRoute)
 
+  val app: AppViewModel = viewModel()
+  val korean by app.tagKorean.collectAsState(true)
+  val avif by app.isAvifFormat.collectAsState(false)
+  val hideMode by app.galleryHideMode.collectAsState("hardHide")
   CompositionLocalProvider(
+    LocalKoreanTags provides korean,
+    LocalAvifThumbnails provides avif,
+    LocalGalleryHideMode provides hideMode,
     LocalGalleryViewModelKey provides galleryViewModelKey,
     LocalTagViewModelKey provides tagViewModelKey
   ) {

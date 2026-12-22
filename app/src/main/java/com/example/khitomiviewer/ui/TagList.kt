@@ -3,7 +3,6 @@ package com.example.khitomiviewer.ui
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
-import androidx.collection.longListOf
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,17 +16,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
-import androidx.compose.material.icons.outlined.ThumbsUpDown
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material.icons.twotone.ThumbDown
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.produceState
@@ -37,10 +34,8 @@ import kotlinx.coroutines.CancellationException
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.LinearProgressIndicator
 import com.example.khitomiviewer.ui.tag.openOnlineSearch
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -53,16 +48,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import coil3.compose.AsyncImage
-import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
 import coil3.request.ImageRequest
 import com.example.khitomiviewer.R
-import com.example.khitomiviewer.Screen
-import com.example.khitomiviewer.room.entity.Tag
 import com.example.khitomiviewer.util.animatedImageLoader
 import com.example.khitomiviewer.util.decodeThumbnail
 import com.example.khitomiviewer.util.hitomiHeaders
-import com.example.khitomiviewer.viewmodel.AppViewModel
 import com.example.khitomiviewer.viewmodel.DialogViewModel
 import com.example.khitomiviewer.viewmodel.HitomiViewModel
 import com.example.khitomiviewer.viewmodel.activityTagViewModel
@@ -78,11 +69,10 @@ fun TagList(
   val hitomiViewModel: HitomiViewModel = viewModel(activity)
   val tagViewModel = activityTagViewModel()
   val dialogViewModel: DialogViewModel = viewModel(activity)
-  val appViewModel: AppViewModel = viewModel(activity)
 
-  val tagKorean by appViewModel.tagKorean.collectAsState(true)
+  val tagKorean = LocalKoreanTags.current
 
-  val isAvifFormat by appViewModel.isAvifFormat.collectAsState(false)
+  val isAvifFormat = LocalAvifThumbnails.current
   val context = LocalContext.current
 
   val flow = remember(status, page, order) {
