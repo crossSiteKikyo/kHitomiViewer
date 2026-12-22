@@ -41,6 +41,7 @@ import com.example.khitomiviewer.ui.GalleryExtendedCard
 import com.example.khitomiviewer.ui.GalleryListBrief
 import com.example.khitomiviewer.ui.GalleryListGrid
 import com.example.khitomiviewer.ui.GalleryListUiSelect
+import com.example.khitomiviewer.ui.traceCard
 import com.example.khitomiviewer.ui.GalleryLayout
 import com.example.khitomiviewer.viewmodel.*
 import kotlinx.coroutines.launch
@@ -202,7 +203,9 @@ fun OnlineListScreen(
                         val start = index * columns
                         val group = rows.subList(start, minOf(start + columns, rows.size))
                         when (layout) {
-                            "Extended" -> GalleryExtendedCard(group.first(), nav, tagDialog, galleryDialog)
+                            "Extended" -> traceCard("Card.extended") {
+                                GalleryExtendedCard(group.first(), nav, tagDialog, galleryDialog)
+                            }
                             "Brief" -> GalleryListBrief(nav, galleryDialog, detailDialog, group)
                             else -> GalleryListGrid(galleryDialog, detailDialog, group, columns)
                         }

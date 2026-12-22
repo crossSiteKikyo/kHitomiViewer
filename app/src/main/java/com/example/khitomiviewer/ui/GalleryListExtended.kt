@@ -137,41 +137,42 @@ fun GalleryExtendedCard(
         val typeBgColor = Color(titleColorLong + 0x333333)
         val textColor = Color(titleColorLong - 0x666666)
         // 제목
-        SelectionContainer {
+        traceCard("Card.heading") {
+          SelectionContainer {
+            Text(
+              g.title,
+              maxLines = 6,
+              modifier = Modifier
+                .fillMaxWidth()
+                .background(titleColor)
+                .padding(2.dp),
+              color = Color.White,
+              style = TextStyle(
+                shadow = Shadow(
+                  Color(0xFF000000),
+                  blurRadius = 7f
+                ), fontSize = 21.sp
+              )
+            )
+          }
+          // 타입
           Text(
-            g.title,
-            maxLines = 6,
+            "종류: ${g.typeName}",
+            color = textColor,
             modifier = Modifier
               .fillMaxWidth()
-              .background(titleColor)
-              .padding(2.dp),
-            color = Color.White,
-            style = TextStyle(
-              shadow = Shadow(
-                Color(0xFF000000),
-                blurRadius = 7f
-              ), fontSize = 21.sp
-            )
+              .background(typeBgColor)
+              .padding(horizontal = 3.dp)
+          )
+          Box(
+            modifier = Modifier
+              .fillMaxWidth()
+              .height(1.dp)
+              .background(color = titleColor)
           )
         }
-        // 타입
-        Text(
-          "종류: ${g.typeName}",
-          color = textColor,
-          modifier = Modifier
-            .fillMaxWidth()
-            .background(typeBgColor)
-            .padding(horizontal = 3.dp)
-        )
-        Box(
-          modifier = Modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(color = titleColor)
-        )
         // 작가
-        val artists =
-          g.tags.filter { tag -> tag.name.startsWith("artist:") }
+        val artists = traceCard("Card.filter") { g.tags.filter { tag -> tag.name.startsWith("artist:") } }
         if (artists.isNotEmpty()) {
           FlowRow(
             modifier = Modifier
@@ -183,14 +184,16 @@ fun GalleryExtendedCard(
             for (i in artists.indices) {
               if (i != 0)
                 Text(", ", color = textColor)
-              MainTag(
-                artists[i],
-                textColor,
-                dialogViewModel,
-                isTagDialogOpen,
-                navController,
-                isGalleryDialogOpen = isGalleryDialogOpen
-              )
+              traceCard("Card.MainTag") {
+                MainTag(
+                  artists[i],
+                  textColor,
+                  dialogViewModel,
+                  isTagDialogOpen,
+                  navController,
+                  isGalleryDialogOpen = isGalleryDialogOpen
+                )
+              }
             }
           }
           Box(
@@ -201,7 +204,7 @@ fun GalleryExtendedCard(
           )
         }
         // 그룹
-        val groups = g.tags.filter { tag -> tag.name.startsWith("group:") }
+        val groups = traceCard("Card.filter") { g.tags.filter { tag -> tag.name.startsWith("group:") } }
         if (groups.isNotEmpty()) {
           FlowRow(
             modifier = Modifier
@@ -213,14 +216,16 @@ fun GalleryExtendedCard(
             for (i in groups.indices) {
               if (i != 0)
                 Text(", ", color = textColor)
-              MainTag(
-                groups[i],
-                textColor,
-                dialogViewModel,
-                isTagDialogOpen,
-                navController,
-                isGalleryDialogOpen = isGalleryDialogOpen
-              )
+              traceCard("Card.MainTag") {
+                MainTag(
+                  groups[i],
+                  textColor,
+                  dialogViewModel,
+                  isTagDialogOpen,
+                  navController,
+                  isGalleryDialogOpen = isGalleryDialogOpen
+                )
+              }
             }
           }
           Box(
@@ -231,8 +236,7 @@ fun GalleryExtendedCard(
           )
         }
         // 시리즈
-        val parodies =
-          g.tags.filter { tag -> tag.name.startsWith("parody:") }
+        val parodies = traceCard("Card.filter") { g.tags.filter { tag -> tag.name.startsWith("parody:") } }
         if (parodies.isNotEmpty()) {
           FlowRow(
             modifier = Modifier
@@ -244,14 +248,16 @@ fun GalleryExtendedCard(
             for (i in parodies.indices) {
               if (i != 0)
                 Text(", ", color = textColor)
-              MainTag(
-                parodies[i],
-                textColor,
-                dialogViewModel,
-                isTagDialogOpen,
-                navController,
-                isGalleryDialogOpen = isGalleryDialogOpen
-              )
+              traceCard("Card.MainTag") {
+                MainTag(
+                  parodies[i],
+                  textColor,
+                  dialogViewModel,
+                  isTagDialogOpen,
+                  navController,
+                  isGalleryDialogOpen = isGalleryDialogOpen
+                )
+              }
             }
           }
           Box(
@@ -262,8 +268,7 @@ fun GalleryExtendedCard(
           )
         }
         // 캐릭터
-        val characters =
-          g.tags.filter { tag -> tag.name.startsWith("character:") }
+        val characters = traceCard("Card.filter") { g.tags.filter { tag -> tag.name.startsWith("character:") } }
         if (characters.isNotEmpty()) {
           FlowRow(
             modifier = Modifier
@@ -275,14 +280,16 @@ fun GalleryExtendedCard(
             for (i in characters.indices) {
               if (i != 0)
                 Text(", ", color = textColor)
-              MainTag(
-                characters[i],
-                textColor,
-                dialogViewModel,
-                isTagDialogOpen,
-                navController,
-                isGalleryDialogOpen = isGalleryDialogOpen
-              )
+              traceCard("Card.MainTag") {
+                MainTag(
+                  characters[i],
+                  textColor,
+                  dialogViewModel,
+                  isTagDialogOpen,
+                  navController,
+                  isGalleryDialogOpen = isGalleryDialogOpen
+                )
+              }
             }
           }
           Box(
@@ -412,97 +419,118 @@ fun GalleryExtendedCard(
                 translationY = offset.y
               ),
           ) {
-            GalleryThumbnail(
-              model = ImageRequest.Builder(context)
-                .data(
-                  decodeThumbnail(
-                    g.thumb1,
-                    hitomiViewModel.mList,
-                    hitomiViewModel.thumbChar2.value,
-                    hitomiViewModel.thumbChar1.value,
-                    isAvifFormat
-                  )
-                )
-                .diskCacheKey(g.thumb1).httpHeaders(hitomiHeaders)
-                .build(),
-              imageLoader = imageLoader,
-              ratio = g.thumb1Ratio,
-              modifier = Modifier
-                .fillMaxWidth(0.5f)
-                .border(1.dp, Color.Black)
-            )
-            GalleryThumbnail(
-              model = ImageRequest.Builder(context)
-                .data(
-                  decodeThumbnail(
-                    g.thumb2,
-                    hitomiViewModel.mList,
-                    hitomiViewModel.thumbChar2.value,
-                    hitomiViewModel.thumbChar1.value,
-                    isAvifFormat
-                  )
-                )
-                .diskCacheKey(g.thumb2).httpHeaders(hitomiHeaders)
-                .build(),
-              imageLoader = imageLoader,
-              ratio = g.thumb2Ratio,
-              modifier = Modifier
-                .fillMaxWidth(1f)
-                .border(1.dp, Color.Black),
-            )
+            traceCard("Card.images") {
+              GalleryThumbnail(
+                model = traceCard("Card.request") {
+                  ImageRequest.Builder(context)
+                    .data(
+                      traceCard("Card.url") {
+                        decodeThumbnail(
+                          g.thumb1,
+                          hitomiViewModel.mList,
+                          hitomiViewModel.thumbChar2.value,
+                          hitomiViewModel.thumbChar1.value,
+                          isAvifFormat
+                        )
+                      }
+                    )
+                    .diskCacheKey(g.thumb1).httpHeaders(hitomiHeaders)
+                    .build()
+                },
+                imageLoader = imageLoader,
+                ratio = g.thumb1Ratio,
+                modifier = Modifier
+                  .fillMaxWidth(0.5f)
+                  .border(1.dp, Color.Black)
+              )
+              GalleryThumbnail(
+                model = traceCard("Card.request") {
+                  ImageRequest.Builder(context)
+                    .data(
+                      traceCard("Card.url") {
+                        decodeThumbnail(
+                          g.thumb2,
+                          hitomiViewModel.mList,
+                          hitomiViewModel.thumbChar2.value,
+                          hitomiViewModel.thumbChar1.value,
+                          isAvifFormat
+                        )
+                      }
+                    )
+                    .diskCacheKey(g.thumb2).httpHeaders(hitomiHeaders)
+                    .build()
+                },
+                imageLoader = imageLoader,
+                ratio = g.thumb2Ratio,
+                modifier = Modifier
+                  .fillMaxWidth(1f)
+                  .border(1.dp, Color.Black),
+              )
+            }
           }
         }
         // 나머지 태그들
-        val males = g.tags.filter { tag -> tag.name.startsWith("male:") }
-        val females =
-          g.tags.filter { tag -> tag.name.startsWith("female:") }
-        val others = g.tags.filter { tag ->
-          (!tag.name.startsWith("artist:") && !tag.name.startsWith("group:") && !tag.name.startsWith(
-            "parody:"
-          )
-                  && !tag.name.startsWith("character:") && !tag.name.startsWith(
-            "male:"
-          ) && !tag.name.startsWith("female:"))
+        val males = traceCard("Card.filter") { g.tags.filter { tag -> tag.name.startsWith("male:") } }
+        val females = traceCard("Card.filter") { g.tags.filter { tag -> tag.name.startsWith("female:") } }
+        val others = traceCard("Card.filter") {
+          g.tags.filter { tag ->
+            (!tag.name.startsWith("artist:") && !tag.name.startsWith("group:") && !tag.name.startsWith(
+              "parody:"
+            )
+                    && !tag.name.startsWith("character:") && !tag.name.startsWith(
+              "male:"
+            ) && !tag.name.startsWith("female:"))
+          }
         }
-        FlowRow(
-          verticalArrangement = Arrangement.spacedBy(2.dp),
-          horizontalArrangement = Arrangement.spacedBy(2.dp),
-          modifier = Modifier.padding(3.dp)
-        ) {
-          for (tag in males) {
-            SubTag(tag, dialogViewModel, isTagDialogOpen, navController, isGalleryDialogOpen = isGalleryDialogOpen)
-          }
-          for (tag in females) {
-            SubTag(tag, dialogViewModel, isTagDialogOpen, navController, isGalleryDialogOpen = isGalleryDialogOpen)
-          }
-          for (tag in others) {
-            SubTag(tag, dialogViewModel, isTagDialogOpen, navController, isGalleryDialogOpen = isGalleryDialogOpen)
+        traceCard("Card.subTags") {
+          FlowRow(
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.padding(3.dp)
+          ) {
+            for (tag in males) {
+              traceCard("Card.SubTag") {
+                SubTag(tag, dialogViewModel, isTagDialogOpen, navController, isGalleryDialogOpen = isGalleryDialogOpen)
+              }
+            }
+            for (tag in females) {
+              traceCard("Card.SubTag") {
+                SubTag(tag, dialogViewModel, isTagDialogOpen, navController, isGalleryDialogOpen = isGalleryDialogOpen)
+              }
+            }
+            for (tag in others) {
+              traceCard("Card.SubTag") {
+                SubTag(tag, dialogViewModel, isTagDialogOpen, navController, isGalleryDialogOpen = isGalleryDialogOpen)
+              }
+            }
           }
         }
         // 갤러리id   포스트 시간   페이지 수
-        SelectionContainer {
-          Row(
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth()
-          ) {
-            // 갤러리 id
-            Text(
-              "${g.gId}",
-              color = Color.Gray,
-              modifier = Modifier.padding(horizontal = 5.dp)
-            )
-            // 포스트 시간
-            Text(
-              formatSavedDate(g.date),
-              color = titleColor,
-              fontWeight = FontWeight.Bold,
-            )
-            // 페이지 수
-            Text(
-              "${g.filecount}p",
-              color = Color.Gray,
-              modifier = Modifier.padding(horizontal = 5.dp)
-            )
+        traceCard("Card.footer") {
+          SelectionContainer {
+            Row(
+              horizontalArrangement = Arrangement.SpaceBetween,
+              modifier = Modifier.fillMaxWidth()
+            ) {
+              // 갤러리 id
+              Text(
+                "${g.gId}",
+                color = Color.Gray,
+                modifier = Modifier.padding(horizontal = 5.dp)
+              )
+              // 포스트 시간
+              Text(
+                traceCard("Card.date") { formatSavedDate(g.date) },
+                color = titleColor,
+                fontWeight = FontWeight.Bold,
+              )
+              // 페이지 수
+              Text(
+                "${g.filecount}p",
+                color = Color.Gray,
+                modifier = Modifier.padding(horizontal = 5.dp)
+              )
+            }
           }
         }
         // 기록이 있다면. 기록삭제, 마지막기록시간, 보던페이지
@@ -526,7 +554,7 @@ fun GalleryExtendedCard(
                 })
             )
             Text("기록:")
-            Text(formatLongDate(g.lastReadAt))
+            Text(traceCard("Card.date") { formatLongDate(g.lastReadAt) })
             Text(
               "${g.lastReadPage}p",
               modifier = Modifier.padding(horizontal = 5.dp)
