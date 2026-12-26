@@ -59,7 +59,6 @@ import com.example.khitomiviewer.viewmodel.HitomiViewModel
 import com.example.khitomiviewer.viewmodel.activityTagViewModel
 
 private const val PreviewLoadingRatio = 2f / 3f
-private const val PreviewMinRatio = 1f / 2f
 
 @Composable
 fun TagList(
@@ -222,7 +221,7 @@ fun TagList(
                 modifier = cell.aspectRatio(ratio).border(1.dp, Color.Black),
                 onImageSize = { width, height ->
                   if (width > 0 && height > 0) {
-                    ratio = (width.toFloat() / height).coerceAtLeast(PreviewMinRatio)
+                    ratio = boundedThumbnailRatio(width.toFloat() / height)
                   }
                 },
               )

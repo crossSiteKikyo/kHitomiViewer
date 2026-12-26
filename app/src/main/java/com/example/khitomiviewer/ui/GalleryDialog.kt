@@ -322,11 +322,7 @@ private fun GalleryPreviewPager(
                   val index = page * PreviewPageSize + row * 3 + column
                   val file = files.getOrNull(index) ?: continue
                   hasFile = true
-                  val height = if (file.width > 0 && file.height > 0) {
-                    cellWidth * file.height.toFloat() / file.width
-                  } else {
-                    cellWidth * 3f / 2f
-                  }
+                  val height = cellWidth / file.previewRatio()
                   if (height > rowHeight) rowHeight = height
                 }
                 if (hasFile) {
@@ -355,11 +351,6 @@ private fun GalleryPreviewPager(
                       val index = page * PreviewPageSize + row * 3 + column
                       val file = files.getOrNull(index)
                       if (file != null) {
-                        val ratio = if (file.width > 0 && file.height > 0) {
-                          file.width.toFloat() / file.height
-                        } else {
-                          2f / 3f
-                        }
                         PreviewThumbnail(
                           file = file,
                           useAvif = useAvif,
@@ -368,7 +359,7 @@ private fun GalleryPreviewPager(
                           thumbChar1 = thumbChar1,
                           modifier = Modifier
                             .weight(1f)
-                            .aspectRatio(ratio)
+                            .aspectRatio(file.previewRatio())
                         )
                       } else {
                         Spacer(modifier = Modifier.weight(1f))
@@ -390,6 +381,9 @@ private fun GalleryPreviewPager(
     }
   }
 }
+
+private fun GalleryPreviewFile.previewRatio(): Float =
+  if (width > 0 && height > 0) boundedThumbnailRatio(width.toFloat() / height) else 2f / 3f
 
 @Composable
 private fun PreviewThumbnail(
@@ -416,8 +410,7 @@ private fun PreviewThumbnail(
       .build(),
     contentDescription = "미리보기",
     imageLoader = animatedImageLoader(context),
-    contentScale = ContentScale.FillWidth,
-    alignment = Alignment.TopStart,
+    contentScale = ContentScale.Fit,
     modifier = modifier
   )
 }

@@ -7,6 +7,9 @@ import androidx.compose.ui.layout.ContentScale
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 
+// 가로/세로 비율의 하한을 1:2로 두어 칸 너비의 두 배까지만 높이를 확보한다.
+internal fun boundedThumbnailRatio(ratio: Float): Float = ratio.coerceAtLeast(0.5f)
+
 @Composable
 internal fun GalleryThumbnail(
     model: ImageRequest,
@@ -19,7 +22,7 @@ internal fun GalleryThumbnail(
         model = model,
         imageLoader = imageLoader,
         contentDescription = "thumbnail",
-        modifier = modifier.aspectRatio(ratio),
+        modifier = modifier.aspectRatio(boundedThumbnailRatio(ratio)),
         contentScale = ContentScale.Fit,
     )
 }
