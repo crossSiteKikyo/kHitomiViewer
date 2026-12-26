@@ -175,8 +175,9 @@ class OnlineListScreenTest {
         fun position() = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
         fun select(tab: String) {
             val button = if (tab == "구독") "구독" else "홈"
-            rule.onNodeWithContentDescription(button).performClick()
-            rule.onNodeWithContentDescription(button).assertIsSelected()
+            val item = rule.onNodeWithContentDescription(button)
+            if (!item.fetchSemanticsNode().config[SemanticsProperties.Selected]) item.performClick()
+            item.assertIsSelected()
             if (button == "홈") selectSort(tab)
         }
         try {
@@ -207,6 +208,16 @@ class OnlineListScreenTest {
             val count = size()
             list.performScrollToIndex(count)
             rule.waitUntil(45000) { size() > count }
+            // Re-selecting the visible tab refreshes just that list from the top.
+            for (button in listOf("홈", "구독")) {
+                val item = rule.onNodeWithContentDescription(button)
+                if (button == "구독") item.performClick()
+                item.assertIsSelected()
+                check(position() > 0f)
+                val before = size()
+                item.performClick()
+                rule.waitUntil(45000) { position() == 0f && size() in 20 until before }
+            }
         } finally {
             users.setTag("full color", 1, 0L)
         }

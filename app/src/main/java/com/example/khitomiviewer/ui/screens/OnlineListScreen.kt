@@ -118,9 +118,8 @@ fun OnlineListScreen(
     if (!paged) LaunchedEffect(feed, nearEnd, rows.size, feed.loading) {
         if (feed === model.active && nearEnd && !feed.loading) model.prefetch()
     }
-    val refresh = {
-        scope.launch { list.scrollToItem(0) }
-        model.refresh()
+    LaunchedEffect(list, feed.refreshing) {
+        if (feed.refreshing) list.scrollToItem(0)
     }
 
     val back: () -> Unit = {
@@ -187,7 +186,7 @@ fun OnlineListScreen(
                 }
             }
             PullToRefreshBox(
-                isRefreshing = feed.refreshing, onRefresh = refresh,
+                isRefreshing = feed.refreshing, onRefresh = model::refresh,
                 modifier = Modifier.fillMaxSize()
             ) {
                 if (!paged && layout == "Extended" && renderScrollExperiment(model, nav, tagDialog, galleryDialog)) {
@@ -258,14 +257,14 @@ private fun CursorControls(model: OnlineListViewModel, feed: FeedState) {
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        TextButton(onClick = model::firstPage, enabled = canGoBack) { Text("처음") }
-        TextButton(onClick = model::previousPage, enabled = canGoBack) { Text("이전") }
+        TextButton(onClick = model::firstPage, enabled = canGoBack) { Text("<< 처음") }
+        TextButton(onClick = model::previousPage, enabled = canGoBack) { Text("< 이전") }
         if (feed.loading) {
             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
         } else {
             Text("${feed.pageNumber}페이지", style = MaterialTheme.typography.labelLarge)
         }
-        TextButton(onClick = model::nextPage, enabled = !feed.loading && !feed.end) { Text("다음") }
+        TextButton(onClick = model::nextPage, enabled = !feed.loading && !feed.end) { Text("다음 >") }
     }
 }
 

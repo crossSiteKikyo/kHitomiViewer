@@ -59,13 +59,18 @@ fun BottomBar(navController: NavHostController, verticalScrollState: ScrollState
         @Composable
         fun feedButton(subscription: Boolean) {
             val isSubscription = online.mode == FeedMode.SUBSCRIPTIONS
+            val selected = currentRoute == Screen.Online.route && isSubscription == subscription
             NavigationBarItem(
-                selected = currentRoute == Screen.Online.route && isSubscription == subscription,
+                selected = selected,
                 icon = {
                     if (subscription) Icon(Icons.Outlined.Subscriptions, "구독")
                     else Icon(Screen.Online.icon, "홈")
                 },
                 onClick = {
+                    if (selected) {
+                        online.refresh()
+                        return@NavigationBarItem
+                    }
                     if (subscription) online.select(FeedMode.SUBSCRIPTIONS) else online.selectHome()
                     if (currentRoute != Screen.Online.route) {
                         navController.popBackStack(Screen.Online.route, inclusive = false)

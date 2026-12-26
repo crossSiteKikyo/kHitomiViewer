@@ -179,7 +179,9 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
         feeds.values.forEach { it.cancel() }
     }
 
-    fun refresh() = active.load(replace = true, force = true)
+    fun refresh() {
+        if (!active.refreshing) active.load(replace = true, force = true)
+    }
 
     fun retrySubscriptions() = active.load(replace = true)
 
