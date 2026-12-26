@@ -10,7 +10,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -132,16 +131,36 @@ fun OnlineListScreen(
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 val subscription = model.mode == FeedMode.SUBSCRIPTIONS
-                if (!subscription && (nav.previousBackStackEntry != null || model.search.active)) {
-                    IconButton(onClick = back) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "뒤로")
-                    }
-                }
                 val period = model.period.takeIf { model.mode == FeedMode.RANKING }
-                Text(
-                    if (subscription) model.mode.label else sortLabel(period),
-                    Modifier.weight(1f), style = MaterialTheme.typography.titleMedium
-                )
+                val query = model.search
+                if (query.active) {
+                    key(query) {
+                        Row(
+                            Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            query.gid?.let { Text("gid $it", Modifier.padding(6.dp)) }
+                            query.tags.forEach { tag ->
+                                val current = model.currentTag(tag)
+                                FilteredTag(current, korean, singleLine = true, onLongClick = { changeTag(current) })
+                            }
+                            if (query.keywords.isNotBlank()) {
+                                Text(query.keywords, Modifier.padding(6.dp), maxLines = 1, softWrap = false)
+                            }
+                        }
+                    }
+                } else {
+                    if (!subscription && nav.previousBackStackEntry != null) {
+                        IconButton(onClick = back) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "뒤로")
+                        }
+                    }
+                    Text(
+                        if (subscription) model.mode.label else sortLabel(period),
+                        Modifier.weight(1f), style = MaterialTheme.typography.titleMedium
+                    )
+                }
                 IconButton(onClick = { editing = true }) {
                     Icon(Icons.Default.Search, "온라인 검색")
                 }
@@ -152,9 +171,6 @@ fun OnlineListScreen(
                     }
                 }
                 GalleryListUiSelect(layout, app::setGalleryListUi)
-                IconButton(onClick = refresh, enabled = !feed.refreshing) {
-                    Icon(Icons.Default.Refresh, "온라인 목록 새로고침")
-                }
             }
             if (model.mode == FeedMode.SUBSCRIPTIONS && feed.failedTags > 0) {
                 TextButton(onClick = {
@@ -162,23 +178,6 @@ fun OnlineListScreen(
                     model.retrySubscriptions()
                 }, enabled = !feed.loading) {
                     Text("구독 태그 ${model.likedCount}개 중 ${feed.failedTags}개 조회 실패 · 다시 시도")
-                }
-            }
-            if (model.search.active) {
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val query = model.search
-                    query.gid?.let { Text("gid $it", Modifier.padding(6.dp)) }
-                    query.tags.forEach { tag ->
-                        val current = model.currentTag(tag)
-                        FilteredTag(current, korean, onLongClick = { changeTag(current) })
-                    }
-                    if (query.keywords.isNotBlank()) {
-                        Text("키워드 · ${query.keywords}", Modifier.padding(6.dp))
-                    }
                 }
             }
             PullToRefreshBox(

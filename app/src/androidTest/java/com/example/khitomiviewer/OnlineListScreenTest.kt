@@ -22,7 +22,6 @@ class OnlineListScreenTest {
             rule.onAllNodes(sort and hasStateDescription(label)).fetchSemanticsNodes().isNotEmpty() &&
                 rule.onAllNodes(hasText(label) and hasClickAction()).fetchSemanticsNodes().isEmpty()
         }
-        rule.onNodeWithText(label).assertExists()
         rule.onNodeWithContentDescription("홈").assertIsSelected()
     }
 
@@ -85,7 +84,7 @@ class OnlineListScreenTest {
             }
             rule.onAllNodesWithContentDescription("thumbnail")[0].performClick()
             rule.waitUntil(30000) { rule.onAllNodesWithTag("selected:full color").fetchSemanticsNodes().isNotEmpty() }
-            waitFor("최신순")
+            rule.onNodeWithText("최신순").assertDoesNotExist()
         } finally {
             users.setGallery(id, 1, 0)
             users.clearRecord(id)
@@ -150,12 +149,12 @@ class OnlineListScreenTest {
         rule.onAllNodes(option)[0].performClick()
         field.performTextReplacement("여름")
         rule.onNodeWithText("검색").performClick()
-        waitFor(hasText("키워드 · 여름"))
+        waitFor(hasText("여름"))
         // Even a tag already in the query should start a single-tag search.
         val color = (hasText("풀 컬러") or hasText("full color")) and hasClickAction()
         waitFor(color)
         rule.onAllNodes(color)[0].performClick()
-        rule.onNodeWithText("키워드 · 여름").assertDoesNotExist()
+        rule.onNodeWithText("여름").assertDoesNotExist()
         rule.onNodeWithTag("selected:full color").assertExists()
         val other = hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and
             SemanticsMatcher.keyIsDefined(SemanticsProperties.Text) and !color
@@ -225,7 +224,8 @@ class OnlineListScreenTest {
         val option = hasText("full color", substring = true) and hasClickAction()
         rule.waitUntil(10000) { rule.onAllNodes(option).fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodes(option)[0].performClick()
-        field.performTextReplacement("여름")
+        val keyword = "여름".repeat(30)
+        field.performTextReplacement(keyword)
         rule.onNodeWithText("검색").performClick()
         rule.onNodeWithContentDescription("랭킹").assertDoesNotExist()
         selectSort("인기순 (주간)")
@@ -239,8 +239,21 @@ class OnlineListScreenTest {
             rule.waitUntil(10000) {
                 rule.onAllNodesWithTag("selected:full color").fetchSemanticsNodes().isNotEmpty()
             }
-            rule.onNodeWithText("키워드 · 여름").assertExists()
-            if (target == "홈") rule.onNodeWithText("인기순 (주간)").assertExists()
+            rule.onNodeWithText(if (target == "홈") "인기순 (주간)" else "구독").assertDoesNotExist()
+            rule.onNodeWithContentDescription("뒤로").assertDoesNotExist()
+            rule.onNodeWithContentDescription("온라인 목록 새로고침").assertDoesNotExist()
+            val conditions = rule.onNode(hasScrollAction() and hasAnyDescendant(hasText(keyword)))
+            val search = rule.onNodeWithContentDescription("온라인 검색")
+            val position = search.getUnclippedBoundsInRoot()
+            conditions.performTouchInput { swipeRight() }
+            rule.waitForIdle()
+            conditions.performTouchInput { swipeLeft() }
+            rule.waitForIdle()
+            check(conditions.fetchSemanticsNode().config[SemanticsProperties.HorizontalScrollAxisRange].value() > 0f)
+            rule.onNodeWithText(keyword).assertIsDisplayed()
+            org.junit.Assert.assertEquals(position, search.getUnclippedBoundsInRoot())
+            rule.onNodeWithContentDescription("목록 유형").assertIsDisplayed()
+            if (target == "홈") rule.onNodeWithContentDescription("정렬 기준").assertIsDisplayed()
             else rule.onNodeWithContentDescription("정렬 기준").assertDoesNotExist()
         }
     }
@@ -260,7 +273,9 @@ class OnlineListScreenTest {
         val initial = size()
         list.performScrollToIndex(initial)
         rule.waitUntil(45000) { size() > initial }
-        rule.onNodeWithContentDescription("온라인 목록 새로고침").performClick()
+        rule.onNodeWithContentDescription("온라인 목록 새로고침").assertDoesNotExist()
+        list.performScrollToIndex(0)
+        list.performTouchInput { swipeDown() }
         rule.waitUntil(45000) { size() == initial }
         selectLayout("그리드3")
         waitFor(hasContentDescription("thumbnail"))
@@ -286,7 +301,7 @@ class OnlineListScreenTest {
         field.performTextReplacement("여름")
         prefix.assertDoesNotExist()
         rule.onNodeWithText("검색").performClick()
-        waitFor(hasText("키워드 · 여름"))
+        waitFor(hasText("여름"))
         rule.waitUntil(45000) { size() >= 20 }
         rule.onNodeWithContentDescription("온라인 검색").performClick()
         field.assert(hasText("여름"))
@@ -303,9 +318,9 @@ class OnlineListScreenTest {
         waitFor(hasText("선택한 태그 · 1개"))
         field.performTextReplacement("여름")
         field.performImeAction()
-        waitFor(hasText("키워드 · 여름"))
+        waitFor(hasText("여름"))
         rule.waitUntil(45000) { size() > 0 }
-        rule.onNodeWithText("키워드 · 여름").assertHasNoClickAction()
+        rule.onNodeWithText("여름").assertHasNoClickAction()
         rule.onNodeWithContentDescription("온라인 검색").performClick()
         rule.onNodeWithContentDescription("검색어 지우기").performClick()
         rule.onNodeWithText("검색").performClick()
@@ -316,7 +331,7 @@ class OnlineListScreenTest {
         rule.onNodeWithText("검색").performClick()
         val glasses = hasTestTag("selected:female:glasses")
         waitFor(glasses)
-        rule.onNode(glasses).assertHasNoClickAction().performTouchInput { click() }
+        rule.onNode(glasses).performScrollTo().assertHasNoClickAction().performTouchInput { click() }
         rule.onNodeWithContentDescription("female:glasses 삭제").assertDoesNotExist()
         rule.onNodeWithText("전체 해제").assertDoesNotExist()
         rule.onNodeWithText(" AND ").assertDoesNotExist()

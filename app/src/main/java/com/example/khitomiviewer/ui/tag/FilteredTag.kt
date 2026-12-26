@@ -28,6 +28,7 @@ import com.example.khitomiviewer.room.entity.Tag
 internal fun FilteredTag(
     tag: Tag,
     korean: Boolean,
+    singleLine: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
     onAdd: (() -> Unit)? = null
@@ -45,7 +46,11 @@ internal fun FilteredTag(
         korean -> "${tag.koreanName} (${tag.name})"
         else -> "${tag.name} (${tag.koreanName})"
     }
-    val layout = if (selected) Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(6.dp)) else Modifier.fillMaxWidth()
+    val layout = when {
+        !selected -> Modifier.fillMaxWidth()
+        singleLine -> Modifier.clip(RoundedCornerShape(6.dp))
+        else -> Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(6.dp))
+    }
     val interaction = when {
         onAdd != null -> Modifier.clickable(onClickLabel = "검색 조건에 추가", onClick = onAdd)
         onLongClick != null -> Modifier.testTag("selected:${tag.name}")
@@ -62,7 +67,8 @@ internal fun FilteredTag(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(name, color = color, modifier = Modifier.weight(1f, fill = false))
+        Text(name, color = color, modifier = Modifier.weight(1f, fill = false), softWrap = !singleLine,
+            maxLines = if (singleLine) 1 else Int.MAX_VALUE)
         when (tag.likeStatus) {
             2 -> Icon(Icons.Outlined.ThumbUp, "좋아요", Modifier.size(16.dp), tint = color)
             0 -> Icon(Icons.Outlined.Block, "싫어요", Modifier.size(16.dp), tint = color)
