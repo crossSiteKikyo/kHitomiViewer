@@ -41,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -50,10 +49,8 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import kotlinx.coroutines.flow.first
-import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.network.httpHeaders
-import com.example.khitomiviewer.R
 import com.example.khitomiviewer.util.animatedImageLoader
 import com.example.khitomiviewer.util.hitomiHeaders
 import com.example.khitomiviewer.util.previewThumbnailUrl
@@ -411,7 +408,7 @@ private fun PreviewThumbnail(
     thumbChar2 = thumbChar2,
     thumbChar1 = thumbChar1
   )
-  AsyncImage(
+  SkeletonImage(
     model = ImageRequest.Builder(context)
       .data(url)
       .diskCacheKey(url)
@@ -419,8 +416,6 @@ private fun PreviewThumbnail(
       .build(),
     contentDescription = "미리보기",
     imageLoader = animatedImageLoader(context),
-    placeholder = painterResource(R.drawable.loading),
-    error = painterResource(R.drawable.errorimg),
     contentScale = ContentScale.FillWidth,
     alignment = Alignment.TopStart,
     modifier = modifier

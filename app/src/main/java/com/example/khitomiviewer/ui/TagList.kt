@@ -1,6 +1,5 @@
 package com.example.khitomiviewer.ui
 
-import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.BorderStroke
@@ -41,16 +40,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
-import coil3.compose.AsyncImage
 import coil3.network.httpHeaders
 import coil3.request.ImageRequest
-import com.example.khitomiviewer.R
 import com.example.khitomiviewer.util.animatedImageLoader
 import com.example.khitomiviewer.util.decodeThumbnail
 import com.example.khitomiviewer.util.hitomiHeaders
@@ -188,7 +184,7 @@ fun TagList(
               .fillMaxWidth()
           ) {
             for ((i, thumb) in thumbs.orEmpty().withIndex()) {
-              AsyncImage(
+              SkeletonImage(
                 model = ImageRequest.Builder(context)
                   .data(
                     decodeThumbnail(
@@ -202,9 +198,6 @@ fun TagList(
                   .httpHeaders(hitomiHeaders).build(),
                 contentDescription = "thumbnail",
                 imageLoader = animatedImageLoader(context),
-                placeholder = painterResource(R.drawable.loading),
-                error = painterResource(R.drawable.errorimg),
-                onError = { e -> Log.i("섬네일 에러", e.toString()) },
                 contentScale = ContentScale.Crop,
                 alignment = Alignment.TopStart,
                 modifier = Modifier
