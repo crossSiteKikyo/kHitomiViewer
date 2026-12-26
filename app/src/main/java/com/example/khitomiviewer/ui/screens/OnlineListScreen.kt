@@ -131,10 +131,12 @@ fun OnlineListScreen(
         if (editing) OnlineSearchDialog(model, korean, ::changeTag) { editing = false }
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (nav.previousBackStackEntry != null || model.search.active || model.mode == FeedMode.SUBSCRIPTIONS) IconButton(onClick = back) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "뒤로")
-                }
                 val subscription = model.mode == FeedMode.SUBSCRIPTIONS
+                if (!subscription && (nav.previousBackStackEntry != null || model.search.active)) {
+                    IconButton(onClick = back) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "뒤로")
+                    }
+                }
                 val period = model.period.takeIf { model.mode == FeedMode.RANKING }
                 Text(
                     if (subscription) model.mode.label else sortLabel(period),
@@ -194,7 +196,7 @@ fun OnlineListScreen(
                 ) {
                     item(key = "controls") {
                         if (model.mode == FeedMode.SUBSCRIPTIONS) {
-                            Text("좋아요 태그 ${model.likedCount}개 · 싫어요와 모든 유형 포함",
+                            Text("좋아요 태그 ${model.likedCount}개",
                                 Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                                 style = MaterialTheme.typography.bodySmall)
                         }

@@ -362,9 +362,11 @@ class OnlineListScreenTest {
             check(users.export().tags.isEmpty()) { "Use an isolated emulator with no personal tags" }
             rule.onNodeWithContentDescription("구독").performClick()
             waitFor(hasText("태그를 길게 눌러", substring = true))
+            rule.onNodeWithContentDescription("뒤로").assertDoesNotExist()
+            rule.onNodeWithText("좋아요 태그 0개").assertExists()
             try {
                 users.setTag("full color", 2, 1L)
-                waitFor(hasText("좋아요 태그 1개", substring = true))
+                waitFor(hasText("좋아요 태그 1개"))
                 rule.waitUntil(45000) { size() >= 20 }
             } finally {
                 users.setTag("full color", 1, 0L)
