@@ -1,7 +1,6 @@
 package com.example.khitomiviewer.ui
 
 import android.annotation.SuppressLint
-import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
@@ -37,7 +36,6 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -56,7 +54,6 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -72,21 +69,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.ImageLoader
-import coil3.compose.AsyncImage
 import coil3.gif.GifDecoder
-import coil3.network.HttpException
 import coil3.network.NetworkHeaders
-import coil3.network.httpHeaders
-import coil3.request.ImageRequest
-import com.example.khitomiviewer.R
-import com.example.khitomiviewer.util.hitomiHeaders
 import com.example.khitomiviewer.viewmodel.AppViewModel
 import com.example.khitomiviewer.viewmodel.HitomiViewModel
 import com.example.khitomiviewer.viewmodel.ViewMangaViewModel
@@ -189,26 +179,6 @@ fun SwipeVerticalMangaView(
     )
     { page ->
       val hash = imageHashes[page]
-      var retryCount by remember { mutableIntStateOf(0) }
-      var shouldRetry by remember { mutableStateOf(false) }
-      var showImage by remember { mutableStateOf(false) }
-
-      if (!showImage) {
-        Box(
-          modifier = Modifier.fillMaxSize(),
-          contentAlignment = Alignment.Center
-        ) {
-          CircularProgressIndicator()
-        }
-      }
-
-      LaunchedEffect(shouldRetry) {
-        if (shouldRetry) {
-          delay(50) // 딜레이 추가
-          retryCount++
-          shouldRetry = false
-        }
-      }
       // 확대/축소 및 이동 상태 변수
       var scale by remember { mutableFloatStateOf(1f) }
       var offset by remember { mutableStateOf(Offset.Zero) }
@@ -314,28 +284,13 @@ fun SwipeVerticalMangaView(
             }
           }
       ) {
-        AsyncImage(
-          model = ImageRequest.Builder(context)
-            .data(hashToImageUrl(hash) + "?retry=$retryCount")
-            .httpHeaders(hitomiHeaders)
-            .memoryCacheKey(hash).diskCacheKey(hash)
-            .build(),
-          contentDescription = "img",
+        MangaPageImage(
+          hash = hash,
+          url = hashToImageUrl(hash),
           imageLoader = imageLoader,
           contentScale = ContentScale.Fit,
-          placeholder = null,
-          error = if (showImage) painterResource(R.drawable.errorimg) else null,
-          onError = { e ->
-            if ((e.result.throwable as? HttpException)?.response?.code == 503) {
-              shouldRetry = true
-            } else
-              showImage = true
-            Log.i("이미지 로드 에러", e.result.throwable.toString())
-          },
-          onSuccess = { state ->
-            val size = state.painter.intrinsicSize
+          onImageSize = { size ->
             imageSize = IntSize(size.width.toInt(), size.height.toInt())
-            showImage = true
           },
           modifier = Modifier
             .fillMaxSize()

@@ -1,7 +1,6 @@
 package com.example.khitomiviewer.ui
 
 import android.annotation.SuppressLint
-import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
@@ -39,7 +38,6 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -57,7 +55,6 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,21 +70,17 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.ImageLoader
-import coil3.compose.AsyncImage
 import coil3.gif.GifDecoder
-import coil3.network.HttpException
 import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.size.Precision
 import coil3.size.Size
-import com.example.khitomiviewer.R
 import com.example.khitomiviewer.util.hitomiHeaders
 import com.example.khitomiviewer.viewmodel.AppViewModel
 import com.example.khitomiviewer.viewmodel.ViewMangaViewModel
@@ -293,8 +286,7 @@ private fun ScrollMangaImageList(
   onToggleUi: () -> Unit
 ) {
   val context = LocalContext.current
-  // 화면 밖으로 나가 아이템이 dispose 되어도 비율/로드여부를 유지한다.
-  val loadedPages = remember { mutableStateMapOf<Int, Boolean>() }
+  // 화면 밖으로 나간 페이지도 이미지 비율을 유지한다.
   val aspectRatios = remember { mutableStateMapOf<Int, Float>() }
   val currentPage by remember { derivedStateOf { listState.firstVisibleItemIndex } }
   // 근처 페이지를 Coil 캐시에 미리 올려 자동재생/빠른 스크롤 지연을 줄인다.
@@ -315,7 +307,6 @@ private fun ScrollMangaImageList(
             .build()
         )
         if (result is SuccessResult) {
-          loadedPages[i] = true
           val height = result.image.height
           if (height > 0) {
             aspectRatios[i] = result.image.width.toFloat() / height.toFloat()
@@ -341,10 +332,6 @@ private fun ScrollMangaImageList(
     ) { page ->
       val hash = imageHashes[page]
 
-      var retryCount by remember { mutableIntStateOf(0) }
-      var shouldRetry by remember { mutableStateOf(false) }
-
-      val isLoaded = loadedPages[page] == true
       val aspectRatio = aspectRatios[page] ?: 0f
 
       // 확대/축소 및 이동 상태 변수
@@ -432,47 +419,15 @@ private fun ScrollMangaImageList(
           ),
         contentAlignment = Alignment.Center
       ) {
-        if (!isLoaded) {
-          CircularProgressIndicator()
-        }
-
-        LaunchedEffect(shouldRetry) {
-          if (shouldRetry) {
-            delay(50) // 딜레이 추가
-            retryCount++
-            shouldRetry = false
-          }
-        }
-
-        AsyncImage(
-          model = ImageRequest.Builder(context)
-            .data(hashToImageUrl(hash) + "?retry=$retryCount")
-            .httpHeaders(hitomiHeaders)
-            .memoryCacheKey(hash).diskCacheKey(hash)
-            .precision(Precision.INEXACT)
-            .build(),
-          contentDescription = "img",
+        MangaPageImage(
+          hash = hash,
+          url = hashToImageUrl(hash),
           imageLoader = imageLoader,
           contentScale = ContentScale.FillWidth,
-          placeholder = null,
-          error = if (isLoaded) painterResource(R.drawable.errorimg) else null,
-          onError = { e ->
-            if ((e.result.throwable as? HttpException)?.response?.code == 503) {
-              shouldRetry = true
-            } else
-              loadedPages[page] = true
-            Log.i("이미지 로드 에러", e.result.throwable.toString())
-          },
-          onSuccess = { result ->
-            loadedPages[page] = true
-            // 이미지의 실제 비율을 계산하여 저장
-            val width = result.painter.intrinsicSize.width
-            val height = result.painter.intrinsicSize.height
-            if (height > 0) {
-              aspectRatios[page] = width / height
-            }
-          },
-          modifier = Modifier.fillMaxWidth()
+          modifier = Modifier.fillMaxWidth(),
+          onImageSize = { size ->
+            if (size.height > 0) aspectRatios[page] = size.width / size.height
+          }
         )
       }
     }
