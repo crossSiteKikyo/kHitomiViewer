@@ -1,5 +1,5 @@
 # kHitomiViewer 작업 가이드
-- 한국어로 소통한다. `git status -sb`와 `ROADMAP.md`를 먼저 확인하고 `codex/no-db`에서 작업한다.
+- 한국어로 소통한다. `git status -sb`와 `ROADMAP.md`를 먼저 확인하고 `main`에서 작업한다.
 - Android 단일 모듈 `:app`에서 Kotlin, Jetpack Compose, Material 3, Navigation, ViewModel, Coroutines/Flow를 쓴다.
 - `app/src/main/java/com/example/khitomiviewer/` 아래 `ui/`는 화면, `viewmodel/`은 상태, `api/`는 OkHttp 호출을 담당한다.
 - 온라인 목록·검색·캐시는 `repository/online/`, 태그 사전은 `app/src/main/assets/`에 둔다. 이미지는 Coil 3으로 표시한다.
@@ -12,4 +12,4 @@
 - 데이터 변경 테스트는 빈 임시 에뮬레이터에서만 한다. 사용자 요청 없이 개인 기기의 앱이나 데이터를 건드리지 않는다.
 - Release는 `.\gradlew.bat :app:assembleRelease`로 빌드한다. R8 최적화와 리소스 축소를 유지하고 배포 시 해당 `mapping.txt`를 보관한다.
 - `gradle/libs.versions.toml`과 사용자 버전 변경은 임의 수정·커밋하지 않는다. 개인 DB·백업·서명 키·`local.properties`는 커밋·배포하지 않는다.
-- 단계마다 관련 테스트 후 이번 작업 파일만 한글 메시지로 커밋하고 `git push origin codex/no-db`로 푸시한다.
+- 단계마다 관련 테스트 후 이번 작업 파일만 한글 메시지로 커밋하고 `git push origin main`으로 푸시한다.
