@@ -1,14 +1,15 @@
 # kHitomiViewer 작업 가이드
-- 한국어로 소통한다. `codex/no-db`에서 작업하고 시작 전 `git status -sb`와 `ROADMAP.md`를 확인한다.
-- Android 단일 모듈 `:app`에 Kotlin, Jetpack Compose, Material 3, Navigation, ViewModel, Coroutines/Flow를 사용한다.
-- 소스 루트는 `app/src/main/java/com/example/khitomiviewer/`다. 화면은 `ui/`, 상태는 `viewmodel/`에 둔다.
-- OkHttp 호출은 `api/`, 온라인 검색·목록·캐시는 `repository/online/`, 이미지 표시는 Coil 3을 사용한다.
-- 전체 갤러리 DB와 크롤러는 사용하지 않는다. Room 사용자 데이터, DataStore 설정, 기존 JSON 백업 호환성을 유지한다.
-- `app/src/main/assets/`에는 태그 사전을 둔다. 개인 DB·백업·서명 키·`local.properties`는 커밋하거나 배포하지 않는다.
-- Windows PowerShell에서 `$env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'`로 설정하고 루트에서 실행한다.
-- 빌드와 단위 테스트는 `.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest`로 진행한다. 서버 테스트는 `KHITOMI_LIVE=1`일 때 실행된다.
-- 실행은 Android Studio에서 대상 기기를 선택하고 Run을 사용한다. Debug는 앱 ID에 `.dev`가 붙어 Release와 공존한다.
-- 단위 테스트는 `app/src/test/`, 기기 테스트는 `app/src/androidTest/`에 둔다. 데이터 변경 테스트는 빈 임시 에뮬레이터에서만 실행한다.
-- 계측 테스트는 임시 에뮬레이터만 연결된 상태에서 `.\gradlew.bat :app:connectedDebugAndroidTest`로 실행한다. 온라인 테스트 인자는 `OnlineListScreenTest.kt`를 확인한다.
-- 최신순·인기순 네 기간·구독은 검색 조건을 공유하고 목록·스크롤·다음 조회 위치를 따로 기억한다.
-- 단계가 끝나면 관련 테스트를 실행하고 이번 작업 파일만 커밋한 뒤 `git push origin codex/no-db`로 푸시한다.
+- 한국어로 소통한다. `git status -sb`와 `ROADMAP.md`를 먼저 확인하고 `codex/no-db`에서 작업한다.
+- Android 단일 모듈 `:app`에서 Kotlin, Jetpack Compose, Material 3, Navigation, ViewModel, Coroutines/Flow를 쓴다.
+- `app/src/main/java/com/example/khitomiviewer/` 아래 `ui/`는 화면, `viewmodel/`은 상태, `api/`는 OkHttp 호출을 담당한다.
+- 온라인 목록·검색·캐시는 `repository/online/`, 태그 사전은 `app/src/main/assets/`에 둔다. 이미지는 Coil 3으로 표시한다.
+- 전체 갤러리 DB·크롤러를 다시 도입하지 않는다. Room 사용자 데이터, DataStore 설정, 구 DB 이전과 JSON 백업 호환성을 유지한다.
+- 최신순·인기순 네 기간·구독은 검색 조건을 공유하고 목록·스크롤·다음 조회 위치는 각각 유지한다.
+- Windows PowerShell에서 `$env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'`로 설정하고 프로젝트 루트에서 실행한다.
+- Android Studio에서 대상 기기를 선택해 Run한다. Debug는 `.dev`로 분리되며 스크롤 실험·추적은 `app/src/debug/`에 둔다.
+- `app/src/test/` 단위 테스트와 빌드는 `.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest`로 실행한다. 실서버 검증 시 `$env:KHITOMI_LIVE = '1'`과 `--rerun`을 사용한다.
+- `app/src/androidTest/` 계측 테스트는 빈 임시 에뮬레이터만 연결하고 `.\gradlew.bat :app:connectedDebugAndroidTest`로 실행한다. 온라인 인자는 `OnlineListScreenTest.kt`를 참고한다.
+- 데이터 변경 테스트는 빈 임시 에뮬레이터에서만 한다. 사용자 요청 없이 개인 기기의 앱이나 데이터를 건드리지 않는다.
+- Release는 `.\gradlew.bat :app:assembleRelease`로 빌드한다. R8 최적화와 리소스 축소를 유지하고 배포 시 해당 `mapping.txt`를 보관한다.
+- `gradle/libs.versions.toml`과 사용자 버전 변경은 임의 수정·커밋하지 않는다. 개인 DB·백업·서명 키·`local.properties`는 커밋·배포하지 않는다.
+- 단계마다 관련 테스트 후 이번 작업 파일만 한글 메시지로 커밋하고 `git push origin codex/no-db`로 푸시한다.
