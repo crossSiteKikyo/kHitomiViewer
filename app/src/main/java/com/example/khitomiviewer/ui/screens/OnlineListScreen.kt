@@ -8,8 +8,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -18,9 +18,13 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -242,14 +246,37 @@ fun OnlineListScreen(
 private fun sortLabel(period: RankPeriod?) = period?.let { "인기순 (${it.label})" } ?: "최신순"
 
 @Composable
+private fun HomeSortIcon(period: RankPeriod?) {
+    val letter = when (period) {
+        null -> return Icon(Icons.Default.AccessTime, contentDescription = null)
+        RankPeriod.TODAY -> "D"
+        RankPeriod.WEEK -> "W"
+        RankPeriod.MONTH -> "M"
+        RankPeriod.YEAR -> "Y"
+    }
+    // 글자 크기 설정과 관계없이 옆 아이콘과 같은 크기로 맞춘다.
+    Box(Modifier.size(24.dp).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+        Text(
+            letter,
+            fontSize = with(LocalDensity.current) { 22.dp.toSp() },
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
 private fun HomeSortMenu(current: RankPeriod?, onSelect: (RankPeriod?) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         IconButton(
             onClick = { expanded = true },
-            modifier = Modifier.semantics { stateDescription = sortLabel(current) }
+            modifier = Modifier.semantics {
+                contentDescription = "정렬 기준"
+                stateDescription = sortLabel(current)
+            }
         ) {
-            Icon(Icons.AutoMirrored.Filled.Sort, "정렬 기준")
+            HomeSortIcon(current)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             for (period in listOf(null) + RankPeriod.entries) {
@@ -257,6 +284,7 @@ private fun HomeSortMenu(current: RankPeriod?, onSelect: (RankPeriod?) -> Unit) 
                 DropdownMenuItem(
                     modifier = Modifier.semantics { selected = checked },
                     text = { Text(sortLabel(period)) },
+                    leadingIcon = { HomeSortIcon(period) },
                     trailingIcon = {
                         if (checked) Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary)
                     },
