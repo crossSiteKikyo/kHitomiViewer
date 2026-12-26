@@ -1,5 +1,6 @@
 package com.example.khitomiviewer
 
+import android.view.KeyEvent
 import androidx.compose.ui.test.*
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsActions
@@ -7,6 +8,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.khitomiviewer.repository.AppRepositories
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -163,6 +166,58 @@ class OnlineListScreenTest {
         rule.onNodeWithTag("selected:full color").assertDoesNotExist()
         rule.onNodeWithContentDescription("온라인 검색").performClick()
         rule.onNodeWithText("선택한 태그 · 1개").assertExists()
+    }
+
+    @Test fun cursorScrollButtonsAndVolumeKeys() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("cursor") == "true")
+        val users = AppRepositories.get(rule.activity).users
+        check(users.export().let { it.tags.isEmpty() && it.galleries.isEmpty() }) {
+            "Use an isolated emulator with no personal data"
+        }
+        val prefs = PreferenceManager(rule.activity)
+        val originalMode = runBlocking { prefs.onlineCursorEnabled.first() }
+        val originalLayout = runBlocking { prefs.galleryListUi.first() }
+        val originalKeys = runBlocking { prefs.isVolumeKeyPaging.first() }
+        val originalSize = runBlocking { prefs.onlinePageSize.first() }
+        val list = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+            and hasStateDescription("온라인 목록 25건"))
+        fun range() = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+        fun waitForPage(page: Int) {
+            rule.waitUntil(60000) {
+                rule.onAllNodesWithText("${page}페이지").fetchSemanticsNodes().size == 2 &&
+                    rule.onAllNodes(hasStateDescription("온라인 목록 25건")).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        fun press(code: Int) = rule.runOnIdle {
+            check(rule.activity.onKeyDown(code, KeyEvent(KeyEvent.ACTION_DOWN, code)))
+        }
+        try {
+            selectLayout("확장")
+            runBlocking {
+                prefs.setOnlinePageSize(25)
+                prefs.setVolumeKeyPaging(true)
+                prefs.setOnlineCursorEnabled(true)
+            }
+            waitForPage(1)
+            rule.onNodeWithContentDescription("bottom").performClick()
+            rule.waitUntil(5000) { range().let { it.value() > 0f && it.value() == it.maxValue() } }
+            val bottom = range().value()
+            press(KeyEvent.KEYCODE_VOLUME_DOWN)
+            waitForPage(2)
+            check(range().value() == 0f)
+            press(KeyEvent.KEYCODE_VOLUME_UP)
+            waitForPage(1)
+            check(range().value() == bottom)
+            rule.onNodeWithContentDescription("top").performClick()
+            rule.waitUntil(5000) { range().value() == 0f }
+        } finally {
+            runBlocking {
+                prefs.setOnlineCursorEnabled(originalMode)
+                prefs.setGalleryListUi(originalLayout)
+                prefs.setOnlinePageSize(originalSize)
+                prefs.setVolumeKeyPaging(originalKeys)
+            }
+        }
     }
 
     @Test fun bottomBarRestoresLoadedListsAndScroll() {

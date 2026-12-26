@@ -3,6 +3,8 @@ package com.example.khitomiviewer.ui.screens
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -29,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.example.khitomiviewer.Screen
@@ -46,6 +49,8 @@ import com.example.khitomiviewer.ui.GalleryListGrid
 import com.example.khitomiviewer.ui.GalleryListUiSelect
 import com.example.khitomiviewer.ui.traceCard
 import com.example.khitomiviewer.ui.GalleryLayout
+import com.example.khitomiviewer.ui.FloatingActionButton as ScrollButtons
+import com.example.khitomiviewer.ui.VerticalScrollBar
 import com.example.khitomiviewer.viewmodel.*
 import kotlinx.coroutines.launch
 
@@ -72,11 +77,16 @@ fun OnlineListScreen(
     val feed = model.active
     val paged = model.paged
     val scroll = feed.scroll
-    val list = remember(scroll) { LazyListState(scroll.item, scroll.offset) }
-    DisposableEffect(list) {
+    val pageScroll = if (paged) remember(scroll) { ScrollState(scroll.offset) } else null
+    val list = if (!paged) remember(scroll) { LazyListState(scroll.item, scroll.offset) } else null
+    DisposableEffect(scroll, paged) {
         onDispose {
-            scroll.item = list.firstVisibleItemIndex
-            scroll.offset = list.firstVisibleItemScrollOffset
+            if (list != null) {
+                scroll.item = list.firstVisibleItemIndex
+                scroll.offset = list.firstVisibleItemScrollOffset
+            } else if (pageScroll != null) {
+                scroll.offset = pageScroll.value
+            }
         }
     }
     val scope = rememberCoroutineScope()
@@ -109,17 +119,36 @@ fun OnlineListScreen(
         }
     }
 
-    val nearEnd by remember(list, rowCount, columns) {
-        derivedStateOf {
-            val last = list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            rowCount > 0 && (rowCount - last) * columns <= 10
+    val pagingKeys = paged && !editing && !tagDialog.value && !galleryDialog.value && !detailDialog.value
+    LaunchedEffect(lifecycle, model, pagingKeys) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            app.isPaginationActive.value = pagingKeys
+            if (pagingKeys) app.volumeKeyEvent.collect { event ->
+                if (app.isVolumeKeyPagingEnabled.value) {
+                    when (event) {
+                        VolumeKeyEvent.UP -> model.previousPage()
+                        VolumeKeyEvent.DOWN -> model.nextPage()
+                    }
+                }
+            }
         }
     }
-    if (!paged) LaunchedEffect(feed, nearEnd, rows.size, feed.loading) {
-        if (feed === model.active && nearEnd && !feed.loading) model.prefetch()
+    if (list != null) {
+        val nearEnd by remember(list, rowCount, columns) {
+            derivedStateOf {
+                val last = list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                rowCount > 0 && (rowCount - last) * columns <= 10
+            }
+        }
+        LaunchedEffect(feed, nearEnd, rows.size, feed.loading) {
+            if (feed === model.active && nearEnd && !feed.loading) model.prefetch()
+        }
     }
-    LaunchedEffect(list, feed.refreshing) {
-        if (feed.refreshing) list.scrollToItem(0)
+    suspend fun scrollToTop() {
+        if (pageScroll != null) pageScroll.scrollTo(0) else list?.scrollToItem(0)
+    }
+    LaunchedEffect(scroll, feed.refreshing) {
+        if (feed.refreshing) scrollToTop()
     }
 
     val back: () -> Unit = {
@@ -179,7 +208,7 @@ fun OnlineListScreen(
             }
             if (model.mode == FeedMode.SUBSCRIPTIONS && feed.failedTags > 0) {
                 TextButton(onClick = {
-                    scope.launch { list.scrollToItem(0) }
+                    scope.launch { scrollToTop() }
                     model.retrySubscriptions()
                 }, enabled = !feed.loading) {
                     Text("구독 태그 ${model.likedCount}개 중 ${feed.failedTags}개 조회 실패 · 다시 시도")
@@ -192,56 +221,77 @@ fun OnlineListScreen(
                 if (!paged && layout == "Extended" && renderScrollExperiment(model, nav, tagDialog, galleryDialog)) {
                     return@PullToRefreshBox
                 }
-                LazyColumn(
-                    state = list, modifier = Modifier.fillMaxSize().semantics {
-                        stateDescription = "온라인 목록 ${rows.size}건"
-                    },
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    item(key = "controls") {
-                        if (paged && rows.isNotEmpty()) CursorControls(model, feed)
-                        if (model.mode == FeedMode.SUBSCRIPTIONS) {
-                            Text("좋아요 태그 ${model.likedCount}개",
-                                Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                                style = MaterialTheme.typography.bodySmall)
-                        }
-                        if (feed.error != null && rows.isNotEmpty()) {
-                            TextButton(onClick = model::retry) { Text("${feed.error} 다시 시도") }
-                        }
+                val listModifier = Modifier.fillMaxSize().semantics {
+                    stateDescription = "온라인 목록 ${rows.size}건"
+                }
+                val spacing = Arrangement.spacedBy(4.dp)
+                val header: @Composable () -> Unit = {
+                    if (paged && rows.isNotEmpty()) CursorControls(model, feed)
+                    if (model.mode == FeedMode.SUBSCRIPTIONS) {
+                        Text("좋아요 태그 ${model.likedCount}개",
+                            Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.bodySmall)
                     }
-                    items(rowCount, key = { rows[it * columns].gId }) { index ->
-                        val start = index * columns
-                        val group = rows.subList(start, minOf(start + columns, rows.size))
-                        when (layout) {
-                            "Extended" -> traceCard("Card.extended") {
-                                GalleryExtendedCard(group.first(), nav, tagDialog, galleryDialog)
+                    if (feed.error != null && rows.isNotEmpty()) {
+                        TextButton(onClick = model::retry) { Text("${feed.error} 다시 시도") }
+                    }
+                }
+                val galleryRow: @Composable (Int) -> Unit = { index ->
+                    val start = index * columns
+                    val group = rows.subList(start, minOf(start + columns, rows.size))
+                    when (layout) {
+                        "Extended" -> traceCard("Card.extended") {
+                            GalleryExtendedCard(group.first(), nav, tagDialog, galleryDialog)
+                        }
+                        "Brief" -> GalleryListBrief(nav, galleryDialog, detailDialog, group)
+                        else -> GalleryListGrid(galleryDialog, detailDialog, group, columns)
+                    }
+                }
+                val footer: @Composable () -> Unit = {
+                    Column(
+                        Modifier.fillMaxWidth().padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        when {
+                            feed.error != null -> {
+                                Text(feed.error.orEmpty())
+                                TextButton(onClick = model::retry) { Text("다시 시도") }
                             }
-                            "Brief" -> GalleryListBrief(nav, galleryDialog, detailDialog, group)
-                            else -> GalleryListGrid(galleryDialog, detailDialog, group, columns)
+                            paged && feed.loading -> if (rows.isEmpty() && !feed.refreshing) CircularProgressIndicator()
+                            feed.end && model.mode == FeedMode.SUBSCRIPTIONS && model.likedCount == 0 ->
+                                Text("태그를 길게 눌러 좋아요를 설정하면 구독할 수 있어요.")
+                            feed.end && feed.failedTags > 0 -> Text("조회에 성공한 구독 결과만 표시했습니다.")
+                            feed.end -> Text(if (rows.isEmpty()) "표시할 갤러리가 없습니다" else "마지막 갤러리입니다")
+                            feed.loading || !feed.ready -> if (!feed.refreshing) CircularProgressIndicator()
+                            !paged -> TextButton(onClick = model::more) { Text("더 불러오기") }
                         }
                     }
-                    if (paged && rows.isNotEmpty()) {
-                        item(key = "pageNavigation") { CursorControls(model, feed) }
-                    }
-                    item(key = "footer") {
-                        Column(
-                            Modifier.fillMaxWidth().padding(20.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            when {
-                                feed.error != null -> {
-                                    Text(feed.error.orEmpty())
-                                    TextButton(onClick = model::retry) { Text("다시 시도") }
-                                }
-                                paged && feed.loading -> if (rows.isEmpty() && !feed.refreshing) CircularProgressIndicator()
-                                feed.end && model.mode == FeedMode.SUBSCRIPTIONS && model.likedCount == 0 ->
-                                    Text("태그를 길게 눌러 좋아요를 설정하면 구독할 수 있어요.")
-                                feed.end && feed.failedTags > 0 -> Text("조회에 성공한 구독 결과만 표시했습니다.")
-                                feed.end -> Text(if (rows.isEmpty()) "표시할 갤러리가 없습니다" else "마지막 갤러리입니다")
-                                feed.loading || !feed.ready -> if (!feed.refreshing) CircularProgressIndicator()
-                                !paged -> TextButton(onClick = model::more) { Text("더 불러오기") }
-                            }
+                }
+                if (pageScroll != null) {
+                    Column(
+                        listModifier.verticalScroll(pageScroll).padding(bottom = 72.dp),
+                        verticalArrangement = spacing
+                    ) {
+                        header()
+                        repeat(rowCount) { index ->
+                            key(rows[index * columns].gId) { galleryRow(index) }
                         }
+                        if (rows.isNotEmpty()) CursorControls(model, feed)
+                        footer()
+                    }
+                    Box(Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
+                        ScrollButtons(pageScroll)
+                    }
+                    VerticalScrollBar(PaddingValues(0.dp), pageScroll)
+                } else {
+                    LazyColumn(
+                        state = checkNotNull(list),
+                        modifier = listModifier,
+                        verticalArrangement = spacing
+                    ) {
+                        item(key = "controls") { header() }
+                        items(rowCount, key = { rows[it * columns].gId }) { index -> galleryRow(index) }
+                        item(key = "footer") { footer() }
                     }
                 }
             }

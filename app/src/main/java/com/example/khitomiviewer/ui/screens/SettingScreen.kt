@@ -71,7 +71,7 @@ fun SettingScreen(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.SpaceBetween
     ) {
-      Text("보관함·뷰어에서 볼륨키로 페이지 이동")
+      Text("볼륨키로 페이지 이동\n보관함·뷰어·홈과 구독의 커서 모드", Modifier.weight(1f))
       Switch(
         checked = isVolumePaging,
         onCheckedChange = { appViewModel.toggleVolumeKeyPaging(it) }
