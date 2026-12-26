@@ -38,11 +38,15 @@ internal class FeedState(val key: FeedKey) {
     var manualNext = false
     var failedRefresh = false
     var request: Job? = null
-    var firstItem = 0
-    var scrollOffset = 0
+    var scroll by mutableStateOf(FeedScroll())
+    var pages: CursorPages<GalleryFullDto>? = null
+    var pageNumber by mutableStateOf(1)
+    var pendingPage = 1
+    var restorePageScroll = false
 
     fun cancel() {
         request?.cancel()
+        pages?.cancelPrefetch()
         loading = false
         refreshing = false
     }
@@ -66,6 +70,7 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
 
     fun select(next: FeedMode, nextPeriod: RankPeriod = period) {
         if (mode == next && period == nextPeriod) return
+        if (paged) active.cancel()
         if (next == FeedMode.RANKING) period = nextPeriod
         if (next != FeedMode.SUBSCRIPTIONS) homeMode = next
         mode = next
@@ -103,10 +108,22 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
         val state = active
         if (paused || state.loading || state.error != null) return
         if (!state.ready) state.load(replace = true)
+        else if (paged) state.prefetchNextPage()
         else if (state.rows.size < 20) prefetch()
     }
 
+    private fun FeedState.prefetchNextPage() {
+        if (paused || this !== active || end) return
+        val prefs = preferences?.forMode(key.mode) ?: return
+        val query = search
+        pages?.prefetchNext(
+            viewModelScope, key.mode.batchSize(initial = false), feed::nextPage,
+            onEnd = { end = true }
+        ) { ids -> feed.batch(ids, prefs, refresh = false, search = query) }
+    }
+
     private var preferences by mutableStateOf<FeedPreferences?>(null)
+    internal val paged get() = preferences?.onlinePageSize != null
 
     fun currentTag(tag: Tag): Tag {
         val saved = preferences?.tags?.get(tag.name) ?: return Tag(tag.name, tag.koreanName)
@@ -125,13 +142,19 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
                     preferences = next
                     likedCount = next.liked.size
                     if (old != null && old != next) {
+                        val pagingChanged = old.onlinePageSize != next.onlinePageSize
+                        // New exclusions change the page boundaries, even for cached pages.
+                        val resetHome = pagingChanged || old.types != next.types ||
+                            old.tags.any { (name, tag) -> tag.likeStatus == 0 && next.tags[name]?.likeStatus != 0 } ||
+                            old.galleries.any { (id, g) -> g.likeStatus == 0 && next.acceptsGallery(id) } ||
+                            search.names.any { old.tags[it]?.likeStatus != 0 && next.tags[it]?.likeStatus == 0 } ||
+                            (paged && (next.tags.any { (name, tag) ->
+                                tag.likeStatus == 0 && old.tags[name]?.likeStatus != 0
+                            } || next.galleries.any { (id, g) -> g.likeStatus == 0 && old.acceptsGallery(id) }))
+                        val resetSubscriptions = pagingChanged || old.liked != next.liked
                         for ((key, state) in feeds.toMap()) {
                             val current = next.forMode(key.mode)
-                            val reset = if (current.subscription) old.liked != next.liked
-                            else old.types != next.types ||
-                                old.tags.any { (name, tag) -> tag.likeStatus == 0 && next.tags[name]?.likeStatus != 0 } ||
-                                old.galleries.any { (id, g) -> g.likeStatus == 0 && next.acceptsGallery(id) } ||
-                                search.names.any { old.tags[it]?.likeStatus != 0 && next.tags[it]?.likeStatus == 0 }
+                            val reset = if (current.subscription) resetSubscriptions else resetHome
                             if (reset) {
                                 state.cancel()
                                 feeds[key] = FeedState(key)
@@ -165,7 +188,21 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
         if (watcher?.isActive != true) {
             state.error = null
             start()
-        } else if (state.failedRefresh) refresh() else state.load(replace = !state.ready)
+        } else if (state.failedRefresh) refresh()
+        else if (paged) state.load(replace = !state.ready, destination = state.pendingPage,
+            restoreScroll = state.restorePageScroll)
+        else state.load(replace = !state.ready)
+    }
+
+    fun firstPage() = navigate(1)
+    fun previousPage() = navigate(active.pageNumber - 1, restoreScroll = true)
+    fun nextPage() = navigate(active.pageNumber + 1)
+
+    private fun navigate(destination: Int, restoreScroll: Boolean = false) {
+        val state = active
+        if (!paged || !state.ready || state.loading || destination < 1 || destination == state.pageNumber) return
+        if (destination > state.pageNumber && state.end) return
+        state.load(destination = destination, restoreScroll = restoreScroll)
     }
 
     fun prefetch() {
@@ -174,16 +211,22 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
 
     fun more() {
         val state = active
-        if (!paused && state.ready && !state.loading && !state.end && state.error == null) state.load()
+        if (!paged && !paused && state.ready && !state.loading && !state.end && state.error == null) state.load()
     }
 
-    private fun FeedState.load(replace: Boolean = false, force: Boolean = false) {
+    private fun FeedState.load(
+        replace: Boolean = false, force: Boolean = false,
+        destination: Int = 1, restoreScroll: Boolean = false
+    ) {
         if (paused) return
         // A different tab may be visible by the time this request completes.
         val target = key.mode
         val prefs = preferences?.forMode(target) ?: return
         val query = search
         request?.cancel()
+        if (replace) pages?.cancelPrefetch()
+        pendingPage = destination
+        restorePageScroll = restoreScroll
         loading = true
         refreshing = force
         error = null
@@ -196,6 +239,25 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
                     else -> feed.index(target, key.period ?: RankPeriod.WEEK, query, prefs, force)
                 }
                 var index = result ?: page ?: return@launch
+                val pageSize = prefs.onlinePageSize
+                if (pageSize != null) {
+                    val pager = if (replace) CursorPages<GalleryFullDto>(index, pageSize) else checkNotNull(pages)
+                    val loaded = pager.move(
+                        destination, target.batchSize(initial = false), feed::nextPage, restoreScroll
+                    ) { ids -> feed.batch(ids, prefs, force, query) }
+                    if (loaded != null) {
+                        val current = preferences?.forMode(target) ?: return@launch
+                        rows = loaded.mapNotNull(current::applyTo)
+                        pages = pager
+                        page = index
+                        failedTags = index.failedTags
+                        pageNumber = pager.number
+                        scroll = pager.scroll
+                    }
+                    end = pager.end
+                    prefetchNextPage()
+                    return@launch
+                }
                 var position = if (replace) 0 else cursor
                 var reset = replace
                 var added = 0
@@ -230,7 +292,7 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
                 throw e
             } catch (e: Exception) {
                 ensureActive()
-                failedRefresh = force || e is IndexChanged
+                failedRefresh = force || e is IndexChanged || (replace && ready && paged)
                 error = if (e is IndexChanged) "목록이 변경됐습니다. 다시 시도하면 최신순으로 새로고침합니다."
                 else if (e is SubscriptionUnavailable) "구독 태그를 모두 불러오지 못했습니다."
                 else when ((e as? OnlineHttpException)?.status) {

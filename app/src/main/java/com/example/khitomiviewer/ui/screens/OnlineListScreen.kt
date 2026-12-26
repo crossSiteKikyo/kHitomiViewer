@@ -70,11 +70,13 @@ fun OnlineListScreen(
     val korean = LocalKoreanTags.current
     val columns = GalleryLayout.from(layout).columns
     val feed = model.active
-    val list = remember(feed) { LazyListState(feed.firstItem, feed.scrollOffset) }
+    val paged = model.paged
+    val scroll = feed.scroll
+    val list = remember(scroll) { LazyListState(scroll.item, scroll.offset) }
     DisposableEffect(list) {
         onDispose {
-            feed.firstItem = list.firstVisibleItemIndex
-            feed.scrollOffset = list.firstVisibleItemScrollOffset
+            scroll.item = list.firstVisibleItemIndex
+            scroll.offset = list.firstVisibleItemScrollOffset
         }
     }
     val scope = rememberCoroutineScope()
@@ -113,7 +115,7 @@ fun OnlineListScreen(
             rowCount > 0 && (rowCount - last) * columns <= 10
         }
     }
-    LaunchedEffect(feed, nearEnd, rows.size, feed.loading) {
+    if (!paged) LaunchedEffect(feed, nearEnd, rows.size, feed.loading) {
         if (feed === model.active && nearEnd && !feed.loading) model.prefetch()
     }
     val refresh = {
@@ -188,7 +190,7 @@ fun OnlineListScreen(
                 isRefreshing = feed.refreshing, onRefresh = refresh,
                 modifier = Modifier.fillMaxSize()
             ) {
-                if (layout == "Extended" && renderScrollExperiment(model, nav, tagDialog, galleryDialog)) {
+                if (!paged && layout == "Extended" && renderScrollExperiment(model, nav, tagDialog, galleryDialog)) {
                     return@PullToRefreshBox
                 }
                 LazyColumn(
@@ -198,6 +200,7 @@ fun OnlineListScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     item(key = "controls") {
+                        if (paged && rows.isNotEmpty()) CursorControls(model, feed)
                         if (model.mode == FeedMode.SUBSCRIPTIONS) {
                             Text("좋아요 태그 ${model.likedCount}개",
                                 Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
@@ -218,6 +221,9 @@ fun OnlineListScreen(
                             else -> GalleryListGrid(galleryDialog, detailDialog, group, columns)
                         }
                     }
+                    if (paged && rows.isNotEmpty()) {
+                        item(key = "pageNavigation") { CursorControls(model, feed) }
+                    }
                     item(key = "footer") {
                         Column(
                             Modifier.fillMaxWidth().padding(20.dp),
@@ -228,18 +234,38 @@ fun OnlineListScreen(
                                     Text(feed.error.orEmpty())
                                     TextButton(onClick = model::retry) { Text("다시 시도") }
                                 }
+                                paged && feed.loading -> if (rows.isEmpty() && !feed.refreshing) CircularProgressIndicator()
                                 feed.end && model.mode == FeedMode.SUBSCRIPTIONS && model.likedCount == 0 ->
                                     Text("태그를 길게 눌러 좋아요를 설정하면 구독할 수 있어요.")
                                 feed.end && feed.failedTags > 0 -> Text("조회에 성공한 구독 결과만 표시했습니다.")
                                 feed.end -> Text(if (rows.isEmpty()) "표시할 갤러리가 없습니다" else "마지막 갤러리입니다")
                                 feed.loading || !feed.ready -> if (!feed.refreshing) CircularProgressIndicator()
-                                else -> TextButton(onClick = model::more) { Text("더 불러오기") }
+                                !paged -> TextButton(onClick = model::more) { Text("더 불러오기") }
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CursorControls(model: OnlineListViewModel, feed: FeedState) {
+    val canGoBack = feed.pageNumber > 1 && !feed.loading
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TextButton(onClick = model::firstPage, enabled = canGoBack) { Text("처음") }
+        TextButton(onClick = model::previousPage, enabled = canGoBack) { Text("이전") }
+        if (feed.loading) {
+            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        } else {
+            Text("${feed.pageNumber}페이지", style = MaterialTheme.typography.labelLarge)
+        }
+        TextButton(onClick = model::nextPage, enabled = !feed.loading && !feed.end) { Text("다음") }
     }
 }
 

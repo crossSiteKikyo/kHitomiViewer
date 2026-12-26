@@ -25,6 +25,15 @@ class AppViewModel(
   private val _uiEvent = MutableSharedFlow<UIEvent>()
   val uiEvent = _uiEvent.asSharedFlow()
 
+  val onlineCursorEnabled = prefManager.onlineCursorEnabled
+  val onlinePageSize = prefManager.onlinePageSize
+  fun setOnlineCursorEnabled(enabled: Boolean) = viewModelScope.launch {
+    prefManager.setOnlineCursorEnabled(enabled)
+  }
+  fun setOnlinePageSize(size: Int) = viewModelScope.launch {
+    prefManager.setOnlinePageSize(size)
+  }
+
   val pageSize = prefManager.pageSize
   fun setPageSize(size: Int) = viewModelScope.launch {
     prefManager.setPageSize(size)

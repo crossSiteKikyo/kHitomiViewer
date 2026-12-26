@@ -20,7 +20,8 @@ internal data class FeedPreferences(
     val tags: Map<String, Tag>,
     val types: Map<String, Long>,
     val allTypes: Map<String, Long> = types,
-    val subscription: Boolean = false
+    val subscription: Boolean = false,
+    val onlinePageSize: Int? = null
 ) {
     val liked = tags.filterValues { it.likeStatus == 2 }.keys
 
@@ -66,13 +67,16 @@ class OnlineFeed internal constructor(
     internal val preferences = combine(
         users.galleryStates.distinctUntilChanged(),
         users.tagStates.distinctUntilChanged(),
-        prefs.typeIdList.distinctUntilChanged()
-    ) { galleries, tags, enabled ->
+        prefs.typeIdList.distinctUntilChanged(),
+        prefs.onlineCursorEnabled.distinctUntilChanged(),
+        prefs.onlinePageSize.distinctUntilChanged()
+    ) { galleries, tags, enabled, paged, size ->
         val types = onlineTypes
         FeedPreferences(
             galleries.associateBy { it.gId },
             tags.associate { it.name to Tag(name = it.name, likeStatus = it.likeStatus, likeStatusChangedAt = it.likeStatusChangedAt) },
-            types.filterValues { it in enabled }, types
+            types.filterValues { it in enabled }, types,
+            onlinePageSize = if (paged) size else null
         )
     }.flowOn(Dispatchers.IO)
 

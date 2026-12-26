@@ -17,6 +17,9 @@ import okio.IOException
 // 전역 인스턴스 생성
 val Context.dataStore by preferencesDataStore(name = "setting")
 
+internal const val DEFAULT_ONLINE_PAGE_SIZE = 50
+internal val onlinePageSizes = listOf(25, DEFAULT_ONLINE_PAGE_SIZE, 100)
+
 class PreferenceManager(private val context: Context) {
   // 키들 정의
   private object Keys {
@@ -34,6 +37,8 @@ class PreferenceManager(private val context: Context) {
     val GALLERY_LIST_UI = stringPreferencesKey("gallery_list_ui")
     val GALLERY_HIDE_MODE = stringPreferencesKey("gallery_hide_mode")
     val PAGE_SIZE = intPreferencesKey("page_size")
+    val ONLINE_CURSOR_ENABLED = booleanPreferencesKey("online_cursor_enabled")
+    val ONLINE_PAGE_SIZE = intPreferencesKey("online_page_size")
     val VIEW_METHOD = stringPreferencesKey("view_method")
     val GALLERY_LIKE_STATUS_ORDER = stringPreferencesKey("gallery_like_status_order")
     val TAG_LIKE_STATUS_ORDER = stringPreferencesKey("tag_like_status_order")
@@ -111,6 +116,12 @@ class PreferenceManager(private val context: Context) {
   // 한번에 로드할 갤러리 개수
   val pageSize: Flow<Int> = getPreference(Keys.PAGE_SIZE, 20)
   suspend fun setPageSize(size: Int) = setPreference(Keys.PAGE_SIZE, size)
+
+  val onlineCursorEnabled = getPreference(Keys.ONLINE_CURSOR_ENABLED, false)
+  val onlinePageSize = getPreference(Keys.ONLINE_PAGE_SIZE, DEFAULT_ONLINE_PAGE_SIZE)
+    .map { if (it in onlinePageSizes) it else DEFAULT_ONLINE_PAGE_SIZE }
+  suspend fun setOnlineCursorEnabled(enabled: Boolean) = setPreference(Keys.ONLINE_CURSOR_ENABLED, enabled)
+  suspend fun setOnlinePageSize(size: Int) = setPreference(Keys.ONLINE_PAGE_SIZE, size)
 
   // 만화보기화면 보는 방법
   val viewMethod: Flow<String> = getPreference(Keys.VIEW_METHOD, "swipe")
