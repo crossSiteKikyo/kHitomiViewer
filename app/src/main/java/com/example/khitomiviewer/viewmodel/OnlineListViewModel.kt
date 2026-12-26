@@ -1,7 +1,6 @@
 package com.example.khitomiviewer.viewmodel
 
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
@@ -46,6 +45,7 @@ internal class FeedState(val key: FeedKey) {
 
     fun cancel() {
         request?.cancel()
+        request = null
         pages?.cancelPrefetch()
         loading = false
         refreshing = false
@@ -53,34 +53,28 @@ internal class FeedState(val key: FeedKey) {
 }
 
 class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
-    var mode by mutableStateOf(FeedMode.LATEST)
-        private set
-    var period by mutableStateOf(RankPeriod.WEEK)
-        private set
-    // Only ranking depends on period. Latest and subscriptions each keep a single list.
-    private val currentKey get() = FeedKey(mode, period.takeIf { mode == FeedMode.RANKING })
-    private val feeds = mutableStateMapOf(currentKey to FeedState(currentKey))
-    internal val active get() = feeds.getValue(currentKey)
+    private val history = FeedHistory()
+    val mode get() = history.current.mode
+    val period get() = history.current.period
+    val search get() = history.current.search
+    internal val active get() = history.current.active
+    internal val canGoBack get() = history.canGoBack
     var likedCount by mutableStateOf(0)
         private set
 
-    private var homeMode = FeedMode.LATEST
-
-    fun selectHome() = select(homeMode)
+    fun selectHome() {
+        if (mode != FeedMode.SUBSCRIPTIONS) return
+        if (paged) active.cancel()
+        history.current.selectHome()
+        resumeFeed()
+    }
 
     fun select(next: FeedMode, nextPeriod: RankPeriod = period) {
         if (mode == next && period == nextPeriod) return
         if (paged) active.cancel()
-        if (next == FeedMode.RANKING) period = nextPeriod
-        if (next != FeedMode.SUBSCRIPTIONS) homeMode = next
-        mode = next
-        val key = currentKey
-        feeds.getOrPut(key) { FeedState(key) }
+        history.current.select(next, nextPeriod)
         resumeFeed()
     }
-
-    var search by mutableStateOf(OnlineSearch())
-        private set
 
     suspend fun remoteSuggestions(keyword: String) = feed.remoteSuggestions(keyword)
 
@@ -97,11 +91,25 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
 
     fun submit(next: OnlineSearch) {
         if (next == search) return
-        search = next
-        feeds.values.forEach { it.cancel() }
-        feeds.clear()
-        feeds[currentKey] = FeedState(currentKey)
+        history.submit(next)
         resumeFeed()
+    }
+
+    fun goBack() {
+        if (!canGoBack) return
+        if (paged) active.cancel()
+        val before = history.current
+        history.back(::previousPage)
+        if (history.current !== before) updateVisibleRows()
+        resumeFeed()
+    }
+
+    private fun updateVisibleRows() {
+        val prefs = preferences ?: return
+        for ((key, state) in history.current.feeds) {
+            val current = prefs.forMode(key.mode)
+            state.rows = state.rows.mapNotNull(current::applyTo)
+        }
     }
 
     private fun resumeFeed() {
@@ -152,16 +160,8 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
                                 tag.likeStatus == 0 && old.tags[name]?.likeStatus != 0
                             } || next.galleries.any { (id, g) -> g.likeStatus == 0 && old.acceptsGallery(id) }))
                         val resetSubscriptions = pagingChanged || old.liked != next.liked
-                        for ((key, state) in feeds.toMap()) {
-                            val current = next.forMode(key.mode)
-                            val reset = if (current.subscription) resetSubscriptions else resetHome
-                            if (reset) {
-                                state.cancel()
-                                feeds[key] = FeedState(key)
-                            } else {
-                                state.rows = state.rows.mapNotNull(current::applyTo)
-                            }
-                        }
+                        history.resetFeeds(resetHome, resetSubscriptions)
+                        updateVisibleRows()
                     }
                     resumeFeed()
                 }
@@ -176,7 +176,7 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
     fun stop() {
         paused = true
         watcher?.cancel()
-        feeds.values.forEach { it.cancel() }
+        history.current.cancel()
     }
 
     fun refresh() {

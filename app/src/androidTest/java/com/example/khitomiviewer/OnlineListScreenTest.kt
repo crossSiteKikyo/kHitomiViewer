@@ -168,7 +168,7 @@ class OnlineListScreenTest {
         rule.onNodeWithText("선택한 태그 · 1개").assertExists()
     }
 
-    @Test fun cursorScrollButtonsAndVolumeKeys() {
+    private fun withCursorMode(test: () -> Unit) {
         assumeTrue(InstrumentationRegistry.getArguments().getString("cursor") == "true")
         val users = AppRepositories.get(rule.activity).users
         check(users.export().let { it.tags.isEmpty() && it.galleries.isEmpty() }) {
@@ -179,18 +179,6 @@ class OnlineListScreenTest {
         val originalLayout = runBlocking { prefs.galleryListUi.first() }
         val originalKeys = runBlocking { prefs.isVolumeKeyPaging.first() }
         val originalSize = runBlocking { prefs.onlinePageSize.first() }
-        val list = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
-            and hasStateDescription("온라인 목록 25건"))
-        fun range() = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
-        fun waitForPage(page: Int) {
-            rule.waitUntil(60000) {
-                rule.onAllNodesWithText("${page}페이지").fetchSemanticsNodes().size == 2 &&
-                    rule.onAllNodes(hasStateDescription("온라인 목록 25건")).fetchSemanticsNodes().isNotEmpty()
-            }
-        }
-        fun press(code: Int) = rule.runOnIdle {
-            check(rule.activity.onKeyDown(code, KeyEvent(KeyEvent.ACTION_DOWN, code)))
-        }
         try {
             selectLayout("확장")
             runBlocking {
@@ -199,17 +187,7 @@ class OnlineListScreenTest {
                 prefs.setOnlineCursorEnabled(true)
             }
             waitForPage(1)
-            rule.onNodeWithContentDescription("bottom").performClick()
-            rule.waitUntil(5000) { range().let { it.value() > 0f && it.value() == it.maxValue() } }
-            val bottom = range().value()
-            press(KeyEvent.KEYCODE_VOLUME_DOWN)
-            waitForPage(2)
-            check(range().value() == 0f)
-            press(KeyEvent.KEYCODE_VOLUME_UP)
-            waitForPage(1)
-            check(range().value() == bottom)
-            rule.onNodeWithContentDescription("top").performClick()
-            rule.waitUntil(5000) { range().value() == 0f }
+            test()
         } finally {
             runBlocking {
                 prefs.setOnlineCursorEnabled(originalMode)
@@ -217,6 +195,63 @@ class OnlineListScreenTest {
                 prefs.setOnlinePageSize(originalSize)
                 prefs.setVolumeKeyPaging(originalKeys)
             }
+        }
+    }
+
+    private fun waitForPage(page: Int) {
+        rule.waitUntil(60000) {
+            rule.onAllNodesWithText("${page}페이지").fetchSemanticsNodes().size == 2 &&
+                rule.onAllNodes(hasStateDescription("온라인 목록 25건")).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun cursorRange() = rule.onNode(
+        SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+            and hasStateDescription("온라인 목록 25건")
+    ).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+
+    @Test fun cursorScrollButtonsAndVolumeKeys() = withCursorMode {
+        fun press(code: Int) = rule.runOnIdle {
+            check(rule.activity.onKeyDown(code, KeyEvent(KeyEvent.ACTION_DOWN, code)))
+        }
+        rule.onNodeWithContentDescription("bottom").performClick()
+        rule.waitUntil(5000) { cursorRange().let { it.value() > 0f && it.value() == it.maxValue() } }
+        val bottom = cursorRange().value()
+        press(KeyEvent.KEYCODE_VOLUME_DOWN)
+        waitForPage(2)
+        check(cursorRange().value() == 0f)
+        press(KeyEvent.KEYCODE_VOLUME_UP)
+        waitForPage(1)
+        check(cursorRange().value() == bottom)
+        rule.onNodeWithContentDescription("top").performClick()
+        rule.waitUntil(5000) { cursorRange().value() == 0f }
+    }
+
+    @Test fun backTraversesSearchThenOriginalCursorPages() = withCursorMode {
+        fun advanceToThirdPage() {
+            for (page in 2..3) {
+                rule.onAllNodesWithText("다음 >")[0].performClick()
+                waitForPage(page)
+            }
+        }
+        advanceToThirdPage()
+        rule.onNodeWithContentDescription("bottom").performClick()
+        rule.waitUntil(5000) { cursorRange().value() > 0f }
+        val saved = cursorRange().value()
+        rule.onNodeWithContentDescription("온라인 검색").performClick()
+        rule.onNode(hasText("태그 또는 키워드 검색") and hasSetTextAction()).performTextReplacement("풀 컬러")
+        val option = hasText("full color", substring = true) and hasClickAction()
+        rule.waitUntil(10000) { rule.onAllNodes(option).fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodes(option)[0].performClick()
+        rule.onNodeWithText("검색").performClick()
+        waitForPage(1)
+        advanceToThirdPage()
+        for ((index, page) in listOf(2, 1, 3, 2, 1).withIndex()) {
+            rule.runOnIdle { rule.activity.onBackPressedDispatcher.onBackPressed() }
+            waitForPage(page)
+            val tag = rule.onNodeWithTag("selected:full color")
+            if (index < 2) tag.assertExists() else tag.assertDoesNotExist()
+            if (index == 2) check(cursorRange().value() == saved)
         }
     }
 

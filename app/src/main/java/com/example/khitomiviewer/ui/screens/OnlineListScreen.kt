@@ -152,13 +152,9 @@ fun OnlineListScreen(
     }
 
     val back: () -> Unit = {
-        when {
-            model.search.active -> model.submit(OnlineSearch())
-            model.mode == FeedMode.SUBSCRIPTIONS -> model.selectHome()
-            else -> nav.popBackStack()
-        }
+        if (model.canGoBack) model.goBack() else nav.popBackStack()
     }
-    BackHandler(enabled = !editing && (model.search.active || model.mode == FeedMode.SUBSCRIPTIONS), onBack = back)
+    BackHandler(enabled = !editing && model.canGoBack, onBack = back)
 
     ProvideGalleryViewModelKey(GalleryViewModelKeys.ONLINE) {
         if (editing) OnlineSearchDialog(model, korean, ::changeTag) { editing = false }
