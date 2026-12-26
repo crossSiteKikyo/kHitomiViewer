@@ -23,7 +23,6 @@ import androidx.compose.ui.res.painterResource
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
-import coil3.request.crossfade
 import com.example.khitomiviewer.R
 import kotlinx.coroutines.delay
 
@@ -35,8 +34,8 @@ internal fun SkeletonImage(
     modifier: Modifier,
     contentScale: ContentScale,
     alignment: Alignment = Alignment.Center,
+    onImageSize: (Int, Int) -> Unit = { _, _ -> },
 ) {
-    val request = remember(model) { model.newBuilder().crossfade(180).build() }
     var loading by remember(model.data) { mutableStateOf(false) }
     val pulse = remember(model.data) { Animatable(0f) }
     if (loading) {
@@ -49,11 +48,9 @@ internal fun SkeletonImage(
 
     val base = MaterialTheme.colorScheme.surfaceContainerHighest
     val tint = MaterialTheme.colorScheme.onSurface
-    val skeleton = remember(base, tint, pulse, contentScale) {
+    val skeleton = remember(base, tint, pulse) {
         object : Painter() {
-            // Tag previews use the placeholder's aspect ratio until Coil knows the image size.
-            override val intrinsicSize =
-                if (contentScale == ContentScale.Crop) Size(400f, 300f) else Size.Unspecified
+            override val intrinsicSize = Size.Unspecified
 
             override fun DrawScope.onDraw() {
                 drawRect(lerp(base, tint, 0.09f * pulse.value))
@@ -62,7 +59,7 @@ internal fun SkeletonImage(
     }
 
     AsyncImage(
-        model = request,
+        model = model,
         imageLoader = imageLoader,
         contentDescription = contentDescription,
         modifier = modifier,
@@ -71,7 +68,11 @@ internal fun SkeletonImage(
         placeholder = skeleton,
         error = painterResource(R.drawable.errorimg),
         onLoading = { loading = true },
-        onSuccess = { loading = false },
+        onSuccess = {
+            loading = false
+            val image = it.result.image
+            onImageSize(image.width, image.height)
+        },
         onError = {
             loading = false
             Log.i("섬네일 에러", it.toString())

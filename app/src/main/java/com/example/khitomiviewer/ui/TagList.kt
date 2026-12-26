@@ -9,6 +9,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,6 +22,7 @@ import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,6 +37,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.LinearProgressIndicator
 import com.example.khitomiviewer.ui.tag.openOnlineSearch
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +57,9 @@ import com.example.khitomiviewer.util.hitomiHeaders
 import com.example.khitomiviewer.viewmodel.DialogViewModel
 import com.example.khitomiviewer.viewmodel.HitomiViewModel
 import com.example.khitomiviewer.viewmodel.activityTagViewModel
+
+private const val PreviewLoadingRatio = 2f / 3f
+private const val PreviewMinRatio = 1f / 2f
 
 @Composable
 fun TagList(
@@ -174,16 +181,29 @@ fun TagList(
               emptyList()
             }
           }
-          if (thumbs == null) LinearProgressIndicator()
-          else if (thumbs.isNullOrEmpty()) {
+          val previews = thumbs
+          if (previews != null && previews.isEmpty()) {
             TextButton(onClick = { retry++ }) { Text("미리보기 다시 시도") }
-          }
-          Row(
+          } else Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-              .fillMaxWidth()
+            modifier = Modifier.fillMaxWidth()
           ) {
-            for ((i, thumb) in thumbs.orEmpty().withIndex()) {
+            repeat(3) { index ->
+              val cell = Modifier.weight(1f)
+              if (previews == null) {
+                Spacer(
+                  cell.aspectRatio(PreviewLoadingRatio)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                    .border(1.dp, Color.Black)
+                )
+                return@repeat
+              }
+              val thumb = previews.getOrNull(index)
+              if (thumb == null) {
+                Spacer(cell)
+                return@repeat
+              }
+              var ratio by remember(thumb) { mutableFloatStateOf(PreviewLoadingRatio) }
               SkeletonImage(
                 model = ImageRequest.Builder(context)
                   .data(
@@ -198,11 +218,13 @@ fun TagList(
                   .httpHeaders(hitomiHeaders).build(),
                 contentDescription = "thumbnail",
                 imageLoader = animatedImageLoader(context),
-                contentScale = ContentScale.Crop,
-                alignment = Alignment.TopStart,
-                modifier = Modifier
-                  .fillMaxWidth(if (i == 0) 0.33f else if (i == 1) 0.5f else 1f)
-                  .border(1.dp, Color.Black),
+                contentScale = ContentScale.Fit,
+                modifier = cell.aspectRatio(ratio).border(1.dp, Color.Black),
+                onImageSize = { width, height ->
+                  if (width > 0 && height > 0) {
+                    ratio = (width.toFloat() / height).coerceAtLeast(PreviewMinRatio)
+                  }
+                },
               )
             }
           }
