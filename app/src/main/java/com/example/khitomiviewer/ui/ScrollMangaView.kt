@@ -161,10 +161,10 @@ fun ScrollMangaView(
   // 자동넘기기 타이머 로직
   LaunchedEffect(viewMangaViewModel.isAutoPlaying.value, currentPage) {
     if (viewMangaViewModel.isAutoPlaying.value) {
-      delay(viewMangaViewModel.tempPeriod.value.toInt() * 1000L)
+      delay(viewMangaViewModel.playback.delayMillis)
       val isLastPage = currentPage == pages.size - 1
       if (isLastPage) {
-        if (viewMangaViewModel.tempIsLoop.value)
+        if (viewMangaViewModel.playback.loop)
           listState.scrollToItem(0)
         else
           viewMangaViewModel.isAutoPlaying.value = false

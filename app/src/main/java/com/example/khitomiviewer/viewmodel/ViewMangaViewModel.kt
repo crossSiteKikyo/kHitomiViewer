@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.khitomiviewer.PreferenceManager
+import com.example.khitomiviewer.AutoPlaySettings
 import com.example.khitomiviewer.MangaViewMode
 import com.example.khitomiviewer.repository.UserStore
 import com.example.khitomiviewer.repository.online.OnlineRepository
@@ -34,19 +35,16 @@ class ViewMangaViewModel(
 
     val mangaViewMode = prefManager.mangaViewMode
 
-    val isAutoPlayLoop = prefManager.isAutoPlayLoop
-    fun toggleIsAutoPlayLoop(isAutoPlayLoop: Boolean) = viewModelScope.launch {
-        prefManager.setAutoPlayLoop(isAutoPlayLoop)
-    }
-
-    val autoPlayPeriod = prefManager.autoPlayPeriod
-    fun updateAutoPlayPeriod(period: Int) = viewModelScope.launch {
-        prefManager.updateAutoPlayPeriod(period)
-    }
-
-    val tempIsLoop = mutableStateOf(false)
-    val tempPeriod = mutableStateOf("")
+    internal val autoPlaySettings = prefManager.autoPlaySettings
+    internal var playback by mutableStateOf(AutoPlaySettings())
+        private set
     val isAutoPlaying = mutableStateOf(false)
+
+    internal fun startAutoPlay(settings: AutoPlaySettings) {
+        playback = settings
+        isAutoPlaying.value = true
+        viewModelScope.launch { prefManager.saveAutoPlaySettings(settings) }
+    }
 
     suspend fun setGalleryImages(gId: Long) {
         imagesLoading.value = true

@@ -43,6 +43,7 @@ class PreferenceManager(private val context: Context) {
     val IS_AVIF_FORMAT = booleanPreferencesKey("is_avif_format")
     val IS_AUTO_PLAY_LOOP = booleanPreferencesKey("is_auto_play_loop")
     val AUTO_PLAY_PERIOD = intPreferencesKey("auto_play_period")
+    val AUTO_PLAY_TENTHS = intPreferencesKey("auto_play_period_tenths")
     val TYPE_ID_LIST = stringPreferencesKey("showTypeIdList")
     val IS_VOLUME_KEY_PAGING = booleanPreferencesKey("is_volume_key_paging")
     val TAG_KOREAN = booleanPreferencesKey("tag_korean")
@@ -83,12 +84,16 @@ class PreferenceManager(private val context: Context) {
   suspend fun setAvifFormat(flag: Boolean) = setPreference(Keys.IS_AVIF_FORMAT, flag)
 
   // 만화 자동 넘기기 관련
-  val isAutoPlayLoop: Flow<Boolean> = getPreference(Keys.IS_AUTO_PLAY_LOOP, false)
-  suspend fun setAutoPlayLoop(isAutoPlayLoop: Boolean) =
-    setPreference(Keys.IS_AUTO_PLAY_LOOP, isAutoPlayLoop)
+  internal val autoPlaySettings = settings.map {
+    AutoPlaySettings.fromStored(it[Keys.AUTO_PLAY_TENTHS], it[Keys.AUTO_PLAY_PERIOD], it[Keys.IS_AUTO_PLAY_LOOP] ?: false)
+  }
 
-  val autoPlayPeriod: Flow<Int> = getPreference(Keys.AUTO_PLAY_PERIOD, 10)
-  suspend fun updateAutoPlayPeriod(period: Int) = setPreference(Keys.AUTO_PLAY_PERIOD, period)
+  internal suspend fun saveAutoPlaySettings(value: AutoPlaySettings) {
+    context.dataStore.edit {
+      it[Keys.AUTO_PLAY_TENTHS] = value.tenths
+      it[Keys.IS_AUTO_PLAY_LOOP] = value.loop
+    }
+  }
 
   // 볼륨 키로 페이징하기 관련
   val isVolumeKeyPaging: Flow<Boolean> = getPreference(Keys.IS_VOLUME_KEY_PAGING, false)
