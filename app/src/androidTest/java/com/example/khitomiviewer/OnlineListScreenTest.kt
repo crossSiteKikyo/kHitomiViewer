@@ -245,8 +245,13 @@ class OnlineListScreenTest {
             val conditions = rule.onNode(hasScrollAction() and hasAnyDescendant(hasText(keyword)))
             val search = rule.onNodeWithContentDescription("온라인 검색")
             val position = search.getUnclippedBoundsInRoot()
-            conditions.performTouchInput { swipeRight() }
+            rule.onNodeWithTag("selected:full color").performScrollTo()
             rule.waitForIdle()
+            rule.onNode(
+                hasAnyAncestor(hasTestTag("selected:full color")) and
+                    SemanticsMatcher.keyIsDefined(SemanticsProperties.Text),
+                useUnmergedTree = true
+            ).assertIsDisplayed()
             conditions.performTouchInput { swipeLeft() }
             rule.waitForIdle()
             check(conditions.fetchSemanticsNode().config[SemanticsProperties.HorizontalScrollAxisRange].value() > 0f)

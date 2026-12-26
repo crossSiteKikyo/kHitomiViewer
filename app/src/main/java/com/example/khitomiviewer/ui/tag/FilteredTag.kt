@@ -67,8 +67,14 @@ internal fun FilteredTag(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(name, color = color, modifier = Modifier.weight(1f, fill = false), softWrap = !singleLine,
-            maxLines = if (singleLine) 1 else Int.MAX_VALUE)
+        // 가로 스크롤 영역에서는 남은 너비가 정해지지 않으므로 글자 크기대로 측정한다.
+        Text(
+            name,
+            color = color,
+            modifier = if (singleLine) Modifier else Modifier.weight(1f, fill = false),
+            softWrap = !singleLine,
+            maxLines = if (singleLine) 1 else Int.MAX_VALUE
+        )
         when (tag.likeStatus) {
             2 -> Icon(Icons.Outlined.ThumbUp, "좋아요", Modifier.size(16.dp), tint = color)
             0 -> Icon(Icons.Outlined.Block, "싫어요", Modifier.size(16.dp), tint = color)
