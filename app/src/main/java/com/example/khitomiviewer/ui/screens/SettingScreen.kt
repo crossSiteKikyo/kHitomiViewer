@@ -71,7 +71,7 @@ fun SettingScreen(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.SpaceBetween
     ) {
-      Text("볼륨키로 페이지 이동\n보관함·뷰어·홈과 구독의 커서 모드", Modifier.weight(1f))
+      Text("볼륨키로 페이지 이동", Modifier.weight(1f))
       Switch(
         checked = isVolumePaging,
         onCheckedChange = { appViewModel.toggleVolumeKeyPaging(it) }
@@ -194,10 +194,18 @@ fun SettingScreen(
 }
 
 @Composable
-private fun OnlineListOption(label: String, value: String, choices: List<String>, select: (Int) -> Unit) {
+private fun OnlineListOption(
+  label: String,
+  value: String,
+  choices: List<String>,
+  select: (Int) -> Unit
+) {
   var expanded by remember { mutableStateOf(false) }
   Row(
-    Modifier.fillMaxWidth().clickable { expanded = true }.padding(vertical = 16.dp),
+    Modifier
+      .fillMaxWidth()
+      .clickable { expanded = true }
+      .padding(vertical = 16.dp),
     verticalAlignment = Alignment.CenterVertically
   ) {
     Text(label, Modifier.weight(1f))

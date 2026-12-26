@@ -10,9 +10,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -20,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -79,37 +77,33 @@ internal fun AutoPlayOptions(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    StepButton(increase = false, enabled = tenths != null && tenths > range.first) {
-                        tenths?.let { changePeriod(it - 1) }
-                    }
-                    OutlinedTextField(
-                        value = text,
-                        onValueChange = { text = it },
-                        label = { Text("주기") },
-                        suffix = { Text("초") },
-                        singleLine = true,
-                        isError = tenths == null,
-                        textStyle = MaterialTheme.typography.titleMedium.copy(textAlign = TextAlign.Center),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-                        modifier = Modifier.weight(1f)
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("주기 (1~30초)") },
+                    suffix = { Text("초") },
+                    singleLine = true,
+                    isError = tenths == null,
+                    textStyle = MaterialTheme.typography.titleMedium.copy(textAlign = TextAlign.Center),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                )
+                if (tenths == null) {
+                    Text(
+                        "1~30초 사이로 소수점 한 자리까지 입력하세요.",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
                     )
-                    StepButton(increase = true, enabled = tenths != null && tenths < range.last) {
-                        tenths?.let { changePeriod(it + 1) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (delta in listOf(-10, -1, 1, 10)) {
+                        val target = tenths?.plus(delta)
+                        StepButton(delta, enabled = target != null && target in range) {
+                            target?.let { changePeriod(it) }
+                        }
                     }
                 }
-                Text(
-                    if (tenths == null) "1~30초 사이로 소수점 한 자리까지 입력하세요."
-                    else "1~30초 · 0.1초 단위로 조절",
-                    color = if (tenths == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
-                )
                 for (row in presets) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (seconds in row) {
@@ -138,7 +132,9 @@ internal fun AutoPlayOptions(
 }
 
 @Composable
-private fun StepButton(increase: Boolean, enabled: Boolean, onStep: () -> Unit) {
+private fun RowScope.StepButton(delta: Int, enabled: Boolean, onStep: () -> Unit) {
+    val amount = if (kotlin.math.abs(delta) == 10) "1초" else "0.1초"
+    val increase = delta > 0
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val step by rememberUpdatedState(onStep)
@@ -153,7 +149,11 @@ private fun StepButton(increase: Boolean, enabled: Boolean, onStep: () -> Unit) 
             delay(80)
         }
     }
-    FilledTonalIconButton(
+    FilledTonalButton(
+        modifier = Modifier.weight(1f).semantics {
+            contentDescription = if (increase) "$amount 증가" else "$amount 감소"
+        },
+        contentPadding = PaddingValues(horizontal = 1.dp, vertical = 8.dp),
         enabled = enabled,
         interactionSource = source,
         onClick = {
@@ -161,7 +161,6 @@ private fun StepButton(increase: Boolean, enabled: Boolean, onStep: () -> Unit) 
             repeated = false
         }
     ) {
-        if (increase) Icon(Icons.Default.Add, "0.1초 증가")
-        else Icon(Icons.Default.Remove, "0.1초 감소")
+        Text(if (increase) "+$amount" else "−$amount", style = MaterialTheme.typography.labelMedium)
     }
 }
