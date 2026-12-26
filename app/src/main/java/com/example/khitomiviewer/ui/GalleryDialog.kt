@@ -382,11 +382,11 @@ private fun GalleryPreviewPager(
   }
 }
 
-private fun GalleryPreviewFile.previewRatio(): Float =
+internal fun GalleryPreviewFile.previewRatio(): Float =
   if (width > 0 && height > 0) boundedThumbnailRatio(width.toFloat() / height) else 2f / 3f
 
 @Composable
-private fun PreviewThumbnail(
+internal fun PreviewThumbnail(
   file: GalleryPreviewFile,
   useAvif: Boolean,
   mList: List<String>,

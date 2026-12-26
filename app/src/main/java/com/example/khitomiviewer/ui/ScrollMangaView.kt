@@ -60,7 +60,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateList
+import com.example.khitomiviewer.viewmodel.GalleryPreviewFile
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -94,7 +94,7 @@ import kotlin.math.abs
 fun ScrollMangaView(
   gId: Long,
   hashToImageUrl: (String) -> String,
-  imageHashes: SnapshotStateList<String>,
+  pages: List<GalleryPreviewFile>,
   isUISelectDialogOpen: MutableState<Boolean>
 ) {
   // 전역 viewModel들
@@ -151,7 +151,7 @@ fun ScrollMangaView(
           }
 
           VolumeKeyEvent.DOWN -> {
-            if (currentPage < imageHashes.size - 1)
+            if (currentPage < pages.size - 1)
               listState.scrollToItem(currentPage + 1)
           }
         }
@@ -162,7 +162,7 @@ fun ScrollMangaView(
   LaunchedEffect(viewMangaViewModel.isAutoPlaying.value, currentPage) {
     if (viewMangaViewModel.isAutoPlaying.value) {
       delay(viewMangaViewModel.tempPeriod.value.toInt() * 1000L)
-      val isLastPage = currentPage == imageHashes.size - 1
+      val isLastPage = currentPage == pages.size - 1
       if (isLastPage) {
         if (viewMangaViewModel.tempIsLoop.value)
           listState.scrollToItem(0)
@@ -176,7 +176,7 @@ fun ScrollMangaView(
     ScrollMangaImageList(
       listState = listState,
       hashToImageUrl = hashToImageUrl,
-      imageHashes = imageHashes,
+      pages = pages,
       imageLoader = imageLoader,
       onToggleUi = toggleUi
     )
@@ -219,7 +219,7 @@ fun ScrollMangaView(
               listState.scrollToItem(v.toInt())
             }
           },
-          valueRange = 0f..(imageHashes.size.toFloat() - 1),
+          valueRange = 0f..(pages.size.toFloat() - 1),
           colors = SliderDefaults.colors(
             thumbColor = Color(0xFF9933FF),
             activeTrackColor = Color(0xFF9933FF),
@@ -241,7 +241,7 @@ fun ScrollMangaView(
             .fillMaxWidth()
             .padding(horizontal = 10.dp)
         )
-        Text("${currentPage + 1}/${imageHashes.size}")
+        Text("${currentPage + 1}/${pages.size}")
         Row(
           horizontalArrangement = Arrangement.SpaceEvenly,
           modifier = Modifier.fillMaxWidth()
@@ -251,6 +251,9 @@ fun ScrollMangaView(
             onClick = { isUISelectDialogOpen.value = true }
           ) {
             Text("UI선택")
+          }
+          MangaPreviewButton(pages, currentPage, viewMangaViewModel.isAutoPlaying) { index ->
+            coroutineScope.launch { listState.scrollToItem(index) }
           }
           if (viewMangaViewModel.isAutoPlaying.value)
             Button(
@@ -281,7 +284,7 @@ fun ScrollMangaView(
 private fun ScrollMangaImageList(
   listState: LazyListState,
   hashToImageUrl: (String) -> String,
-  imageHashes: SnapshotStateList<String>,
+  pages: List<GalleryPreviewFile>,
   imageLoader: ImageLoader,
   onToggleUi: () -> Unit
 ) {
@@ -290,12 +293,12 @@ private fun ScrollMangaImageList(
   val aspectRatios = remember { mutableStateMapOf<Int, Float>() }
   val currentPage by remember { derivedStateOf { listState.firstVisibleItemIndex } }
   // 근처 페이지를 Coil 캐시에 미리 올려 자동재생/빠른 스크롤 지연을 줄인다.
-  LaunchedEffect(currentPage, imageHashes.size) {
+  LaunchedEffect(currentPage, pages.size) {
     val from = (currentPage - 2).coerceAtLeast(0)
-    val to = (currentPage + 10).coerceAtMost(imageHashes.lastIndex)
+    val to = (currentPage + 10).coerceAtMost(pages.lastIndex)
     for (i in from..to) {
       launch {
-        val hash = imageHashes[i]
+        val hash = pages[i].hash
         val result = imageLoader.execute(
           ImageRequest.Builder(context)
             .data(hashToImageUrl(hash))
@@ -327,10 +330,10 @@ private fun ScrollMangaImageList(
     verticalArrangement = Arrangement.spacedBy(2.dp)
   ) {
     items(
-      imageHashes.size,
-//        key = { idx -> imageHashes[idx] } // 중복되는 hash값이 있다면 오류가 난다. 한 작품에 같은 이미지가 2장이상 들어가있을 수 있다는거다.
+      pages.size,
+//        key = { idx -> pages[idx] } // 중복되는 hash값이 있다면 오류가 난다. 한 작품에 같은 이미지가 2장이상 들어가있을 수 있다는거다.
     ) { page ->
-      val hash = imageHashes[page]
+      val hash = pages[page].hash
 
       val aspectRatio = aspectRatios[page] ?: 0f
 

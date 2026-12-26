@@ -20,6 +20,21 @@ val Context.dataStore by preferencesDataStore(name = "setting")
 internal const val DEFAULT_ONLINE_PAGE_SIZE = 50
 internal val onlinePageSizes = listOf(25, DEFAULT_ONLINE_PAGE_SIZE, 100)
 
+enum class MangaViewMode(val method: String, val rtl: Boolean? = null) {
+  SCROLL("scroll"),
+  LEFT_TO_RIGHT("swipe", false),
+  RIGHT_TO_LEFT("swipe", true),
+  VERTICAL("swipeVertical");
+
+  companion object {
+    fun fromSettings(method: String, rtl: Boolean) = when (method) {
+      "scroll" -> SCROLL
+      "swipe" -> if (rtl) RIGHT_TO_LEFT else LEFT_TO_RIGHT
+      else -> VERTICAL
+    }
+  }
+}
+
 class PreferenceManager(private val context: Context) {
   // 키들 정의
   private object Keys {
@@ -45,14 +60,13 @@ class PreferenceManager(private val context: Context) {
   }
 
   // 공통 읽기 로직
-  private fun <T> getPreference(key: Preferences.Key<T>, defaultValue: T): Flow<T> {
-    return context.dataStore.data
-      .catch { exception ->
-        if (exception is IOException) emit(emptyPreferences())
-        else throw exception
-      }
-      .map { preferences -> preferences[key] ?: defaultValue }
+  private val settings = context.dataStore.data.catch { exception ->
+    if (exception is IOException) emit(emptyPreferences())
+    else throw exception
   }
+
+  private fun <T> getPreference(key: Preferences.Key<T>, defaultValue: T): Flow<T> =
+    settings.map { preferences -> preferences[key] ?: defaultValue }
 
   // 공통 쓰기 로직
   private suspend fun <T> setPreference(key: Preferences.Key<T>, value: T) {
@@ -63,10 +77,6 @@ class PreferenceManager(private val context: Context) {
   // 다크모드 관련
   val isDarkMode: Flow<Boolean> = getPreference(Keys.IS_DARK_MODE, false)
   suspend fun setDarkMode(isDark: Boolean) = setPreference(Keys.IS_DARK_MODE, isDark)
-
-  // 만화 읽기 방향 관련
-  val isRtlMode: Flow<Boolean> = getPreference(Keys.IS_RTL_MODE, false)
-  suspend fun setRtl(isRtl: Boolean) = setPreference(Keys.IS_RTL_MODE, isRtl)
 
   // 이미지 avif포맷으로 요청하는지
   val isAvifFormat: Flow<Boolean> = getPreference(Keys.IS_AVIF_FORMAT, false)
@@ -124,8 +134,16 @@ class PreferenceManager(private val context: Context) {
   suspend fun setOnlinePageSize(size: Int) = setPreference(Keys.ONLINE_PAGE_SIZE, size)
 
   // 만화보기화면 보는 방법
-  val viewMethod: Flow<String> = getPreference(Keys.VIEW_METHOD, "swipe")
-  suspend fun setViewMethod(method: String) = setPreference(Keys.VIEW_METHOD, method)
+  val mangaViewMode = settings.map {
+    MangaViewMode.fromSettings(it[Keys.VIEW_METHOD] ?: "swipe", it[Keys.IS_RTL_MODE] ?: false)
+  }
+
+  suspend fun setMangaViewMode(mode: MangaViewMode) {
+    context.dataStore.edit { prefs ->
+      prefs[Keys.VIEW_METHOD] = mode.method
+      mode.rtl?.let { prefs[Keys.IS_RTL_MODE] = it }
+    }
+  }
 
   // 갤러리 좋아요 상태 정렬 기준
   val galleryLikeStatusOrder: Flow<String> =

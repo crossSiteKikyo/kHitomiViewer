@@ -30,7 +30,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.Button
@@ -49,14 +48,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateList
+import com.example.khitomiviewer.viewmodel.GalleryPreviewFile
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -89,8 +87,9 @@ import kotlin.math.abs
 fun SwipeMangaView(
   gId: Long,
   hashToImageUrl: (String) -> String,
-  imageHashes: SnapshotStateList<String>,
-  isUISelectDialogOpen: MutableState<Boolean>
+  pages: List<GalleryPreviewFile>,
+  isUISelectDialogOpen: MutableState<Boolean>,
+  isRtl: Boolean
 ) {
   // 전역 viewModel들
   val activity = LocalActivity.current as ComponentActivity
@@ -108,16 +107,12 @@ fun SwipeMangaView(
     }.build()
   }
 
-
-  // 사용자의 설정을 저장하는 변수 (예: true면 일본식 RTL)
-  val isRtl by viewMangaViewModel.isRtlMode.collectAsState(initial = false)
-
   BoxWithConstraints(
     modifier = Modifier
       .fillMaxSize()
   ) {
     val snackbarHostState = remember { SnackbarHostState() }
-    val pagerState = rememberPagerState(pageCount = { imageHashes.size })
+    val pagerState = rememberPagerState(pageCount = { pages.size })
     // 마지막 본 페이지 업데이트 로직
     LaunchedEffect(pagerState.currentPage) {
       delay(100)  //너무 자주 업데이트 하는 것을 방지한다.
@@ -126,7 +121,7 @@ fun SwipeMangaView(
     }
     fun movePage(direction: String) {
       coroutineScope.launch {
-        if (direction == "next" && pagerState.currentPage < imageHashes.size - 1)
+        if (direction == "next" && pagerState.currentPage < pages.size - 1)
           pagerState.scrollToPage(pagerState.currentPage + 1)
         else if (direction == "prev" && pagerState.currentPage > 0)
           pagerState.scrollToPage(pagerState.currentPage - 1)
@@ -160,7 +155,7 @@ fun SwipeMangaView(
     LaunchedEffect(viewMangaViewModel.isAutoPlaying.value, pagerState.currentPage) {
       if (viewMangaViewModel.isAutoPlaying.value) {
         delay(viewMangaViewModel.tempPeriod.value.toInt() * 1000L)
-        val isLastPage = pagerState.currentPage == imageHashes.size - 1
+        val isLastPage = pagerState.currentPage == pages.size - 1
         if (isLastPage) {
           if (viewMangaViewModel.tempIsLoop.value)
             pagerState.scrollToPage(0)
@@ -175,11 +170,11 @@ fun SwipeMangaView(
       HorizontalPager(
         state = pagerState,
         beyondViewportPageCount = 10,
-//        key = { idx -> imageHashes[idx] },  // 중복되는 hash값이 있다면 오류가 난다.
+//        key = { idx -> pages[idx] },  // 중복되는 hash값이 있다면 오류가 난다.
         modifier = Modifier.fillMaxSize()
       )
       { page ->
-        val hash = imageHashes[page]
+        val hash = pages[page].hash
         // 확대/축소 및 이동 상태 변수
         var scale by remember { mutableFloatStateOf(1f) }
         var offset by remember { mutableStateOf(Offset.Zero) }
@@ -188,7 +183,7 @@ fun SwipeMangaView(
           modifier = Modifier
             .fillMaxSize()
             .clipToBounds()
-            .pointerInput(Unit) {
+            .pointerInput(isRtl) {
               // 터치 감지
               detectTapGestures { offset ->
                 val ratio = offset.x / size.width
@@ -342,7 +337,7 @@ fun SwipeMangaView(
                 pagerState.scrollToPage(v.toInt())
               }
             },
-            valueRange = 0f..(imageHashes.size.toFloat() - 1),
+            valueRange = 0f..(pages.size.toFloat() - 1),
             colors = SliderDefaults.colors(
               thumbColor = Color(0xFF9933FF),
               activeTrackColor = Color(0xFF9933FF),
@@ -364,25 +359,19 @@ fun SwipeMangaView(
               .fillMaxWidth()
               .padding(horizontal = 10.dp)
           )
-          Text("${pagerState.currentPage + 1}/${imageHashes.size}")
+          Text("${pagerState.currentPage + 1}/${pages.size}")
           Row(
             horizontalArrangement = Arrangement.SpaceEvenly,
             modifier = Modifier.fillMaxWidth()
           ) {
             Button(
               shape = RoundedCornerShape(4.dp),
-              onClick = { viewMangaViewModel.toggleRtlMode(isRtl) }
-            ) {
-              if (isRtl)
-                Icon(Icons.AutoMirrored.Outlined.ArrowForward, null)
-              else
-                Icon(Icons.AutoMirrored.Outlined.ArrowForward, null)
-            }
-            Button(
-              shape = RoundedCornerShape(4.dp),
               onClick = { isUISelectDialogOpen.value = true }
             ) {
               Text("UI선택")
+            }
+            MangaPreviewButton(pages, pagerState.currentPage, viewMangaViewModel.isAutoPlaying) { index ->
+              coroutineScope.launch { pagerState.scrollToPage(index) }
             }
             if (viewMangaViewModel.isAutoPlaying.value)
               Button(

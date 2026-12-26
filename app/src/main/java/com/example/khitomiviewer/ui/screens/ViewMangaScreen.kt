@@ -5,7 +5,6 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -23,7 +22,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import coil3.network.NetworkHeaders
+import com.example.khitomiviewer.MangaViewMode
 import com.example.khitomiviewer.ui.ScrollMangaView
 import com.example.khitomiviewer.ui.SwipeMangaView
 import com.example.khitomiviewer.ui.SwipeVerticalMangaView
@@ -45,7 +44,7 @@ fun ViewMangaScreen(
 
   val isAvifFormat by appViewModel.isAvifFormat.collectAsState(false)
 
-  val viewMethod by viewMangaViewModel.viewMethod.collectAsState("swipe")
+  val mode = viewMangaViewModel.mangaViewMode.collectAsState(null).value
   val isUISelectDialogOpen = remember { mutableStateOf(false) }
 
   val o1 = hitomiViewModel.o1.value
@@ -66,7 +65,7 @@ fun ViewMangaScreen(
     }
   }
 
-  val imageHashes = viewMangaViewModel.imageHashes
+  val pages = viewMangaViewModel.pages
   var imagesLoading by viewMangaViewModel.imagesLoading
 
   var retry by remember(gId) { mutableStateOf(0) }
@@ -105,27 +104,28 @@ fun ViewMangaScreen(
         Text("${viewMangaViewModel.error} 다시 시도")
       }
     }
-  } else if (imagesLoading) {
+  } else if (imagesLoading || mode == null) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
       CircularProgressIndicator()
       Text("네트워크 요청중")
     }
-  } else if (imageHashes.isEmpty()) {
+  } else if (pages.isEmpty()) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
       Text("이미지 결과가 0개입니다")
     }
   } else {
-    if (viewMethod == "scroll")
-      ScrollMangaView(gId, hashToImageUrl, imageHashes, isUISelectDialogOpen)
-    else if (viewMethod == "swipe")
-      SwipeMangaView(gId, hashToImageUrl, imageHashes, isUISelectDialogOpen)
-    else
-      SwipeVerticalMangaView(
-        gId,
-        hashToImageUrl,
-        imageHashes,
-        isUISelectDialogOpen
+    when (mode) {
+      MangaViewMode.SCROLL -> ScrollMangaView(gId, hashToImageUrl, pages, isUISelectDialogOpen)
+      MangaViewMode.LEFT_TO_RIGHT, MangaViewMode.RIGHT_TO_LEFT ->
+        SwipeMangaView(gId, hashToImageUrl, pages, isUISelectDialogOpen, isRtl = mode == MangaViewMode.RIGHT_TO_LEFT)
+      MangaViewMode.VERTICAL -> SwipeVerticalMangaView(gId, hashToImageUrl, pages, isUISelectDialogOpen)
+    }
+    if (isUISelectDialogOpen.value) {
+      UISelectDialog(
+        current = mode,
+        onSelect = { viewMangaViewModel.selectViewMode(gId, mode, it) },
+        onDismiss = { isUISelectDialogOpen.value = false }
       )
-    UISelectDialog(isUISelectDialogOpen, gId)
+    }
   }
 }
