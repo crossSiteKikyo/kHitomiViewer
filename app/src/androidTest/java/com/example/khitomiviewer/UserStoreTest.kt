@@ -12,7 +12,9 @@ import com.example.khitomiviewer.repository.LegacyCatalog
 import com.example.khitomiviewer.repository.online.*
 import com.example.khitomiviewer.viewmodel.ViewMangaViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import com.example.khitomiviewer.room.UserDatabase
 import com.example.khitomiviewer.viewmodel.DataExportImportViewModel
 import kotlinx.coroutines.flow.first
@@ -203,6 +205,41 @@ class UserStoreTest {
             users.merge(TagsAndGalleries(listOf(GalleryBrief(42, 2)), listOf(TagBrief("invalid", 9))))
         }.isFailure)
         assertEquals(restored, users.export())
+    }
+
+    @Test fun backupFilePreservesPublishedJsonKeysAndRejectsInvalidImport() = runBlocking {
+        val expected = json.parseToJsonElement(
+            """{
+                "galleries":[{"gId":42,"likeStatus":2,"likeStatusChangedAt":1700000000001}],
+                "tags":[{"name":"artist:테스트","likeStatus":0,"likeStatusChangedAt":1700000000002}],
+                "galleryRecords":[{"gId":42,"lastReadAt":1700000000003,"lastReadPage":7}]
+            }"""
+        )
+        val path = File.createTempFile("synthetic-backup", ".json", context.cacheDir)
+        val uri = Uri.fromFile(path)
+        suspend fun runOperation(action: (DataExportImportViewModel) -> Unit): String {
+            val model = DataExportImportViewModel(backup)
+            action(model)
+            return withTimeout(10000) {
+                while (model.statusString.value.isEmpty() || model.dbExportImportProgress.value) delay(10)
+                model.statusString.value
+            }
+        }
+        try {
+            path.writeText(expected.toString())
+            repeat(2) {
+                assertTrue(runOperation { it.importFromJsonFileKHitomiViewer(context, uri) }.startsWith("불러오기 완료"))
+            }
+            val original = users.export()
+            assertEquals(7, users.lastPage(42))
+            path.writeText("{")
+            assertTrue(runOperation { it.importFromJsonFileKHitomiViewer(context, uri) }.startsWith("불러오기 실패"))
+            assertEquals(original, users.export())
+            assertTrue(runOperation { it.backupDatabaseToUri(context, uri) }.startsWith("내보내기 완료"))
+            assertEquals(expected, json.parseToJsonElement(path.readText()))
+        } finally {
+            path.delete()
+        }
     }
 
     @OptIn(ExperimentalSerializationApi::class)
