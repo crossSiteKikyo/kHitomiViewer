@@ -24,6 +24,10 @@
 
 [최신 release](https://github.com/crossSiteKikyo/kHitomiViewer/releases/latest) 에서 apk를 다운로드해 설치하세요.
 
+### 태그 한글화
+
+[한글화 기준과 번역 대상 추출 방법](docs/tag-localization.md)
+
 ### 에러 or 문의사항
 
 [issue](https://github.com/crossSiteKikyo/kHitomiViewer/issues)에 남겨주세요
