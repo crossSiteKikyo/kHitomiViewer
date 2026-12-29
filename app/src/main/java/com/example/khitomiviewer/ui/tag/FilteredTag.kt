@@ -40,12 +40,7 @@ internal fun FilteredTag(
         "male" -> Color(0xFF0080FF) to Color.White
         else -> Color.Gray to Color.White
     }
-    val name = when {
-        selected -> if (korean) tag.koreanName ?: tag.name else tag.name
-        tag.koreanName == null -> tag.name
-        korean -> "${tag.koreanName} (${tag.name})"
-        else -> "${tag.name} (${tag.koreanName})"
-    }
+    val name = if (selected) tag.displayName(korean) else tag.suggestionDisplayName(korean)
     val layout = when {
         !selected -> Modifier.fillMaxWidth()
         singleLine -> Modifier.clip(RoundedCornerShape(6.dp))

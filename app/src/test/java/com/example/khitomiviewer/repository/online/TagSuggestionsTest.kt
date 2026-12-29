@@ -32,7 +32,7 @@ class TagSuggestionsTest {
         assertEquals(listOf("full color", "parody:pokemon", "female:glasses", "artist:new"), names)
         val local = listOf(Tag("local z"), Tag("artist:new"), Tag("full color", "풀 컬러"),
             Tag("female:glasses"), Tag("local a"))
-        val merged = mergeSuggestions(local, names.map { Tag(it) }, listOf(Tag("female:glasses")))
+        val merged = mergeSuggestions(local, names.map { Tag(it) }, listOf(Tag("female:glasses")), "f")
         assertEquals(listOf(Tag("full color", "풀 컬러"), Tag("parody:pokemon"), Tag("artist:new"),
             Tag("local z"), Tag("local a")), merged)
     }
@@ -40,8 +40,39 @@ class TagSuggestionsTest {
     @Test fun onlineRankingTakesPriorityAtTheDisplayLimit() {
         val remote = List(26) { Tag("remote $it") }
         val local = listOf(Tag("local"), remote.last())
-        assertEquals(remote.take(25), mergeSuggestions(local, remote, emptyList()))
-        assertEquals(local, mergeSuggestions(local, emptyList(), emptyList()))
+        assertEquals(remote.take(25), mergeSuggestions(local, remote, emptyList(), "rem"))
+        assertEquals(local, mergeSuggestions(local, emptyList(), emptyList(), "rem"))
+    }
+
+    @Test fun mixedPrefixesAndNames() {
+        val dictionary = TagDictionary(listOf("female:glasses", "artist:pikachu"), mapOf(
+            "character:pikachu" to "캐릭터:피카츄", "parody:pokemon" to "패러디:포켓몬스터",
+            "female:glasses" to "여성:안경", "male:glasses" to "남성:안경"
+        ))
+        fun names(input: String) = dictionary.search(input, emptySet(),
+            extra = sequenceOf("female:glass", "male:glass", "male:glass")).map { it.name }
+        for (input in listOf("캐릭터: 피카츄", "character:피카츄", "캐릭터: PIKACHU", "CHARACTER:  pika")) {
+            assertEquals(input, listOf("character:pikachu"), names(input))
+        }
+        assertEquals(listOf("parody:pokemon"), names("parody:포켓몬스터"))
+        assertEquals(listOf("female:glasses"), names("female:안경"))
+        assertEquals(listOf("male:glasses", "male:glass"), names("남성:"))
+        assertEquals(listOf("male:glass", "male:glasses"), names("male:glass"))
+    }
+
+    @Test fun exactAndTranslatedMatchesSurviveServerRanking() {
+        val translations = mapOf("character:long" to "캐릭터:세레나 아키",
+            "character:serena" to "캐릭터:세레나", "character:severa" to "캐릭터:세레나")
+        val dictionary = TagDictionary(emptyList(), translations)
+        val local = dictionary.search("세레나", emptySet())
+        val remote = List(26) { Tag("character:remote $it") }
+        val merged = mergeSuggestions(local, remote, emptyList(), "character:세레나")
+        assertEquals(listOf("character:serena", "character:severa", "character:long"),
+            merged.take(3).map { it.name })
+        assertEquals(25, merged.size)
+        assertEquals(local.first(), mergeSuggestions(local, remote, emptyList(), "serena").first())
+        assertEquals(listOf(local[1], local[2]), mergeSuggestions(local,
+            listOf(Tag("artist:serena"), Tag("character:severa")), listOf(local.first()), "캐릭터:세레나"))
     }
 
     @Test fun failedResponsesAreNotCached() = runBlocking {

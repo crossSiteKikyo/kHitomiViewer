@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.khitomiviewer.ui.tag.translation
 import com.example.khitomiviewer.viewmodel.AppViewModel
 import com.example.khitomiviewer.viewmodel.DialogViewModel
 
@@ -59,9 +60,10 @@ fun TagDialog(isTagDialogOpen: MutableState<Boolean>) {
           modifier = Modifier.fillMaxWidth(),
           horizontalAlignment = Alignment.CenterHorizontally
         ) {
-          Text("${dialogViewModel.selectedTag?.name}")
-          if (dialogViewModel.selectedTag?.koreanName != null)
-            Text("${dialogViewModel.selectedTag?.koreanName}")
+          dialogViewModel.selectedTag?.let { tag ->
+            Text(tag.name)
+            tag.translation?.let { Text(it) }
+          }
           Button(
             enabled = dialogViewModel.selectedTag?.likeStatus != 0,
             onClick = { changeStatus(0) }

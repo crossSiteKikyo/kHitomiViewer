@@ -79,14 +79,11 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
     suspend fun remoteSuggestions(keyword: String) = feed.remoteSuggestions(keyword)
 
     suspend fun suggestions(keyword: String, selected: List<Tag>): List<Tag> {
-        val excluded = selected.map { it.name }.toSet()
-        val local = feed.suggestions(keyword, selected)
-        val extra = active.rows.asSequence().flatMap { it.tags } + preferences?.tags.orEmpty().values
-        val annotated = local.map { tag ->
-            preferences?.tags?.get(tag.name)?.copy(koreanName = tag.koreanName) ?: tag
+        val saved = preferences?.tags.orEmpty()
+        val extra = active.rows.asSequence().flatMap { it.tags }.map { it.name } + saved.keys
+        return feed.suggestions(keyword, selected, extra).map { tag ->
+            saved[tag.name]?.copy(koreanName = tag.koreanName) ?: tag
         }
-        return (annotated.asSequence() + extra.filter { it.name.contains(keyword, ignoreCase = true) })
-            .filter { it.name !in excluded }.distinctBy { it.name }.take(15).toList()
     }
 
     fun submit(next: OnlineSearch) {

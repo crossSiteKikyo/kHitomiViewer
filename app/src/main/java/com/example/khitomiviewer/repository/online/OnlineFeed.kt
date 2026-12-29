@@ -86,8 +86,8 @@ class OnlineFeed internal constructor(
 
     internal suspend fun nextPage(cursor: KoreanCursor) = online.latestPage(cursor, refresh = false)
 
-    internal suspend fun suggestions(keyword: String, selected: List<Tag>) = withContext(Dispatchers.IO) {
-        dictionary().search(keyword, selected.map { it.name }.toSet())
+    internal suspend fun suggestions(keyword: String, selected: List<Tag>, extra: Sequence<String>) = withContext(Dispatchers.IO) {
+        dictionary().search(keyword, selected.map { it.name }.toSet(), extra = extra)
     }
 
     internal suspend fun remoteSuggestions(keyword: String) = withContext(Dispatchers.IO) {

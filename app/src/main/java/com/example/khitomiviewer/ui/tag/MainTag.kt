@@ -19,16 +19,7 @@ fun MainTag(
   isGalleryDetailDialogOpen: MutableState<Boolean>? = null,
   isGalleryDialogOpen: MutableState<Boolean>? = null
 ) {
-  val tagKorean = LocalKoreanTags.current
-
-  val name = when (tag.name.substringBefore(':', "")) {
-    "parody", "character" -> {
-      val label = if (tagKorean) tag.koreanName ?: tag.name else tag.name
-      label.substringAfter(':')
-    }
-    "group", "artist" -> tag.name.substringAfter(':')
-    else -> tag.name
-  }
+  val name = tag.galleryDisplayName(LocalKoreanTags.current)
 
   TagLabel(
     name, textColor, Modifier, tag, dialogViewModel,

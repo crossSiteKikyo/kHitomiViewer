@@ -19,23 +19,11 @@ fun SubTag(
   isGalleryDetailDialogOpen: MutableState<Boolean>? = null,
   isGalleryDialogOpen: MutableState<Boolean>? = null
 ) {
-  val tagKorean = LocalKoreanTags.current
-
-  var name = tag.name
-  var bgColor: Color = Color.Gray
-  if (name.startsWith("male:")) {
-    bgColor = Color(0xFF0080FF)
-    name = if (tagKorean && tag.koreanName != null)
-      tag.koreanName.replace("남성:", "")
-    else name.replace("male:", "")
-  } else if (name.startsWith("female:")) {
-    bgColor = Color(0xFFFF66B2)
-    name = if (tagKorean && tag.koreanName != null)
-      tag.koreanName.replace("여성:", "")
-    else name.replace("female:", "")
-  } else {
-    if (tagKorean && tag.koreanName != null)
-      name = tag.koreanName
+  val name = tag.galleryDisplayName(LocalKoreanTags.current)
+  val bgColor = when {
+    tag.name.startsWith("male:") -> Color(0xFF0080FF)
+    tag.name.startsWith("female:") -> Color(0xFFFF66B2)
+    else -> Color.Gray
   }
 
   TagLabel(

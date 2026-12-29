@@ -35,6 +35,7 @@ import androidx.compose.runtime.key
 import kotlinx.coroutines.CancellationException
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.LinearProgressIndicator
+import com.example.khitomiviewer.ui.tag.displayName
 import com.example.khitomiviewer.ui.tag.openOnlineSearch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -113,9 +114,7 @@ fun TagList(
         bgColor = Color(0xFF0080FF)
       else if (t.name.startsWith("female:"))
         bgColor = Color(0xFFFF66B2)
-      var name = t.name
-      if (tagKorean && t.koreanName != null)
-        name = t.koreanName
+      val name = t.displayName(tagKorean)
       Card(
         shape = RoundedCornerShape(5.dp),
         modifier = Modifier

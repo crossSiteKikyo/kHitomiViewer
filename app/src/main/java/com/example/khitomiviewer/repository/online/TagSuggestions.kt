@@ -11,10 +11,11 @@ import okhttp3.HttpUrl
 internal fun suggestionUrl(input: String): HttpUrl? {
     val text = input.trim().lowercase()
     if (text.isEmpty()) return null
-    val prefix = text.substringBefore(':', "global")
-    val field = when (val key = tagPrefixes[prefix] ?: prefix) {
+    val query = TagQuery(text)
+    val prefix = query.prefix ?: text.substringBefore(':', "global")
+    val field = when (prefix) {
         "parody" -> "series"
-        "global", "artist", "group", "series", "character", "female", "male", "tag" -> key
+        "global", "artist", "group", "series", "character", "female", "male", "tag" -> prefix
         else -> return null
     }
     val term = text.substringAfter(':').trim()
@@ -56,11 +57,18 @@ internal fun parseSuggestions(bytes: ByteArray): List<String> {
     }.distinct()
 }
 
-internal fun mergeSuggestions(local: List<Tag>, remote: List<Tag>, selected: List<Tag>): List<Tag> {
+internal fun mergeSuggestions(
+    local: List<Tag>, remote: List<Tag>, selected: List<Tag>, input: String
+): List<Tag> {
+    val query = TagQuery(input)
     val excluded = selected.mapTo(hashSetOf()) { it.name }
     val localByName = local.associateBy { it.name }
-    val ranked = remote.map { tag ->
+    val ranked = remote.filter { query.accepts(it.name) }.map { tag ->
         if (tag.koreanName != null) tag else localByName[tag.name] ?: tag
     }
-    return (ranked + local).filter { excluded.add(it.name) }.take(25)
+    // Keep exact matches visible even when the server fills all 25 slots.
+    val combined = if (query.korean) local + ranked else ranked + local
+    val unique = combined.filter { excluded.add(it.name) }
+    val (exact, rest) = unique.partition { query.rank(it.name, it.koreanName) == 0 }
+    return (exact + rest).take(25)
 }

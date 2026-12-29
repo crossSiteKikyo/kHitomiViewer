@@ -63,7 +63,7 @@ internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, cha
         try {
             val remote = withTimeoutOrNull(3000) { model.remoteSuggestions(keyword) }.orEmpty()
             if (remote.isNotEmpty()) {
-                matches = mergeSuggestions(matches.orEmpty(), remote, selected)
+                matches = mergeSuggestions(matches.orEmpty(), remote, selected, keyword)
                 failed = false
             }
         } catch (e: CancellationException) {
@@ -167,7 +167,7 @@ private fun TagPrefixGrid(korean: Boolean, onSelect: (String) -> Unit) {
     val entries = remember(korean) {
         buildList<Pair<String, String?>> {
             if (korean) {
-                for (label in listOf("패러디", "남성", "여성")) add("$label:" to null)
+                for (label in listOf("패러디", "캐릭터", "남성", "여성")) add("$label:" to null)
             }
             for ((label, prefix) in tagPrefixes) {
                 add("$prefix:" to if (prefix == "parody") "시리즈" else label)
