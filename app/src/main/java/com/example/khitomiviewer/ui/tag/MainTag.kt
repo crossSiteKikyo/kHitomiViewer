@@ -21,18 +21,13 @@ fun MainTag(
 ) {
   val tagKorean = LocalKoreanTags.current
 
-  var name = tag.name
-  if (name.startsWith("parody:")) {
-    if (tagKorean && tag.koreanName != null)
-      name = tag.koreanName.replace("패러디:", "")
-    else
-      name = name.replace("parody:", "")
-  } else if (name.startsWith("character:")) {
-    name = name.replace("character:", "")
-  } else if (name.startsWith("group:")) {
-    name = name.replace("group:", "")
-  } else if (name.startsWith("artist:")) {
-    name = name.replace("artist:", "")
+  val name = when (tag.name.substringBefore(':', "")) {
+    "parody", "character" -> {
+      val label = if (tagKorean) tag.koreanName ?: tag.name else tag.name
+      label.substringAfter(':')
+    }
+    "group", "artist" -> tag.name.substringAfter(':')
+    else -> tag.name
   }
 
   TagLabel(
