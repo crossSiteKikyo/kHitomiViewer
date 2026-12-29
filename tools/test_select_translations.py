@@ -5,7 +5,7 @@ from tools.select_translations import select
 
 class TranslationSelectionTest(unittest.TestCase):
     def test_threshold_applies_to_existing_and_new(self):
-        counts = {"parody:a": 19, "parody:b": 20, "character:a": 20, "character:b": 19,
+        counts = {"parody:a": 19, "parody:b": 20, "character:a": 10, "character:b": 9,
                   "male:a": 1, "female:a": 1, "artist:a": 999, "group:a": 999}
         groups = select(counts, {"parody:a": "가", "character:b": "나"}, {})
         for field, key in (("parody", "b"), ("character", "a"), ("male", "a"), ("female", "a")):

@@ -9,7 +9,7 @@ else:
     from collect_tags import BASE, OUT, category
 
 
-MIN_GALLERIES = 20
+MIN_GALLERIES = {"parody": 20, "character": 10}
 REVIEW_FIRST = 10
 DECISIONS = Path(__file__).with_name("general_tag_decisions.json")
 
@@ -36,7 +36,7 @@ def select(counts, translations, decisions):
             reason = "creator"
         elif count is None:
             reason = "missing_from_index"
-        elif field in ("parody", "character") and count < MIN_GALLERIES:
+        elif field in MIN_GALLERIES and count < MIN_GALLERIES[field]:
             reason = "below_threshold"
         elif field == "tag":
             choice = decisions.get(key)
