@@ -10,11 +10,16 @@ import kotlinx.coroutines.withContext
 data class OnlineSearch(val tags: List<Tag> = emptyList(), val keywords: String = "", val gid: Int? = null) {
     val names = tags.map { it.name }.toSet()
     internal val indexedNames = names - missingFields
-    internal val terms = keywords.trim().lowercase().split(Regex("\\s+"))
-        .map { it.replace('_', ' ') }.filter { it.isNotBlank() }.distinct()
+    internal val terms = keywordTerms(keywords)
+    internal val key get() = SearchKey(names, terms.toSet(), gid)
     internal val hasIndexFilter = gid != null || indexedNames.isNotEmpty() || terms.isNotEmpty()
     val active get() = names.isNotEmpty() || terms.isNotEmpty() || gid != null
 }
+
+internal data class SearchKey(val tags: Set<String>, val terms: Set<String>, val gid: Int?)
+
+internal fun keywordTerms(keywords: String) = keywords.trim().lowercase().split(Regex("\\s+"))
+    .map { it.replace('_', ' ') }.filter { it.isNotBlank() }.distinct()
 
 // These labels describe absent metadata. They have no corresponding CDN index.
 internal val missingFields = setOf("artist:null", "group:null", "parody:null")

@@ -1,6 +1,7 @@
 package com.example.khitomiviewer.repository
 
 import android.content.Context
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import com.example.khitomiviewer.room.UserDatabase
 import com.example.khitomiviewer.PreferenceManager
@@ -10,6 +11,7 @@ import com.example.khitomiviewer.api.newHttpClient
 import com.example.khitomiviewer.repository.online.OnlineRepository
 import com.example.khitomiviewer.repository.online.OnlineFeed
 import com.example.khitomiviewer.repository.online.OnlineLibrary
+import com.example.khitomiviewer.repository.online.RecentSearches
 import com.example.khitomiviewer.repository.online.TagDictionary
 
 class AppRepositories internal constructor(
@@ -21,6 +23,9 @@ class AppRepositories internal constructor(
     val online: OnlineRepository
 ) {
     private val dictionary by lazy { TagDictionary.load(context.assets) }
+    internal val recentSearches = RecentSearches(
+        PreferenceDataStoreFactory.create { context.noBackupFilesDir.resolve("search.preferences_pb") }
+    ) { dictionary.tag(it) }
     val users = UserStore(userDb, LegacyCatalog(context.getDatabasePath("khitomi-db")))
     val onlineFeed = OnlineFeed(online, { dictionary }, prefs, users)
     val library = OnlineLibrary(online, users) { names -> names.map { dictionary.tag(it) } }

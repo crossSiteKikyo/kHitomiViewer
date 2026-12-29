@@ -1,89 +1,66 @@
 package com.example.khitomiviewer.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import com.example.khitomiviewer.repository.online.onlineTypes
 import com.example.khitomiviewer.viewmodel.activityGalleryViewModel
 
+private val typeColors = mapOf(
+    "doujinshi" to (Color(0xFFFFCCCC) to Color(0xFF663333)),
+    "manga" to (Color(0xFFFFCCFF) to Color(0xFF663366)),
+    "artistcg" to (Color(0xFFCCFFFF) to Color(0xFF336666)),
+    "gamecg" to (Color(0xFFCCCCFF) to Color(0xFF333366)),
+    "imageset" to (Color(0xFFCCCCCC) to Color(0xFF333333))
+)
+
 @Composable
-fun SelectType() {
-    val galleryViewModel = activityGalleryViewModel()
-
-    val typeOnOff = galleryViewModel::typeOnOff
-    // 타입 선택 관련 변수들
-    val disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-    val disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-    val enabled by galleryViewModel.showTypeIdList.collectAsState()
-    val flagDoujinshi = 1L in enabled
-    val flagManga = 2L in enabled
-    val flagArtistcg = 3L in enabled
-    val flagGamecg = 4L in enabled
-    val flagImageset = 5L in enabled
-
-    // 보일 타입 선택
+internal fun SelectType() {
+    val model = activityGalleryViewModel()
+    val enabled by model.showTypeIdList.collectAsState()
+    val scheme = MaterialTheme.colorScheme
+    val style = MaterialTheme.typography.labelMedium
+    val measurer = rememberTextMeasurer()
+    val horizontalPadding = 4.dp
+    val paddingPx = with(LocalDensity.current) { 2 * horizontalPadding.roundToPx() }
     FlowRow(
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        Button(
-            onClick = {
-                typeOnOff(1, !flagDoujinshi)
-            },
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (flagDoujinshi) Color(0xFFCC9999 + 0x333333) else disabledContainerColor,
-                contentColor = if (flagDoujinshi) Color(0xFFCC9999 - 0x666666) else disabledContentColor
-            ),
-            modifier = Modifier.fillMaxWidth(0.33f)
-        ) { Text("doujinshi") }
-        Button(
-            onClick = {
-                typeOnOff(2, !flagManga)
-            },
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (flagManga) Color(0xFFCC99CC + 0x333333) else disabledContainerColor,
-                contentColor = if (flagManga) Color(0xFFCC99CC - 0x666666) else disabledContentColor
-            ),
-            modifier = Modifier.fillMaxWidth(0.33f)
-        ) { Text("manga") }
-        Button(
-            onClick = {
-                typeOnOff(3, !flagArtistcg)
-            },
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (flagArtistcg) Color(0xFF99CCCC + 0x333333) else disabledContainerColor,
-                contentColor = if (flagArtistcg) Color(0xFF99CCCC - 0x666666) else disabledContentColor
-            ),
-            modifier = Modifier.fillMaxWidth(0.33f)
-        ) { Text("artistcg") }
-        Button(
-            onClick = {
-                typeOnOff(4, !flagGamecg)
-            },
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (flagGamecg) Color(0xFF9999CC + 0x333333) else disabledContainerColor,
-                contentColor = if (flagGamecg) Color(0xFF9999CC - 0x666666) else disabledContentColor
-            ),
-            modifier = Modifier.fillMaxWidth(0.5f)
-        ) { Text("gamecg") }
-        Button(
-            onClick = {
-                typeOnOff(5, !flagImageset)
-            },
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (flagImageset) Color(0xFF999999 + 0x333333) else disabledContainerColor,
-                contentColor = if (flagImageset) Color(0xFF999999 - 0x666666) else disabledContentColor
-            ),
-            modifier = Modifier.fillMaxWidth(0.5f)
-        ) { Text("imageset") }
+        for ((name, id) in onlineTypes) {
+            val selected = id in enabled
+            val (background, content) = typeColors.getValue(name)
+            // 글자 수가 같아도 실제 폭이 달라 각 버튼의 텍스트와 여백을 기준으로 남는 폭을 나눈다.
+            val width = measurer.measure(name, style).size.width + paddingPx
+            Box(
+                Modifier.weight(width.toFloat())
+                    .heightIn(min = 34.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(if (selected) background else scheme.surfaceVariant)
+                    .toggleable(selected, role = Role.Checkbox) { model.typeOnOff(id, it) }
+                    .padding(horizontal = horizontalPadding, vertical = 3.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    name, style = style,
+                    color = if (selected) content else scheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }

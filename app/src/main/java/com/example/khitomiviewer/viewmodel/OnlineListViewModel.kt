@@ -14,6 +14,7 @@ import com.example.khitomiviewer.repository.online.SubscriptionUnavailable
 import com.example.khitomiviewer.repository.online.OnlineFeed
 import com.example.khitomiviewer.repository.online.OnlineHttpException
 import com.example.khitomiviewer.repository.online.OnlineSearch
+import com.example.khitomiviewer.repository.online.RecentSearches
 import com.example.khitomiviewer.room.entity.Tag
 import com.example.khitomiviewer.room.GalleryFullDto
 import kotlinx.coroutines.CancellationException
@@ -21,6 +22,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.io.IOException
 
 internal data class FeedKey(val mode: FeedMode, val period: RankPeriod? = null)
 
@@ -52,7 +54,12 @@ internal class FeedState(val key: FeedKey) {
     }
 }
 
-class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
+class OnlineListViewModel internal constructor(
+    private val feed: OnlineFeed,
+    private val recent: RecentSearches
+) : ViewModel() {
+    internal val recentSearches = recent.entries
+    internal val favoriteSearches = recent.favorites
     private val history = FeedHistory()
     val mode get() = history.current.mode
     val period get() = history.current.period
@@ -86,7 +93,36 @@ class OnlineListViewModel(private val feed: OnlineFeed) : ViewModel() {
         }
     }
 
+    internal fun removeRecentSearch(query: OnlineSearch, onFailure: () -> Unit) {
+        updateSearches(onFailure) { recent.remove(query) }
+    }
+
+    internal fun clearRecentSearches(onFailure: () -> Unit) {
+        updateSearches(onFailure) { recent.clear() }
+    }
+
+    internal fun setFavoriteSearch(query: OnlineSearch, enabled: Boolean, onFailure: () -> Unit) {
+        updateSearches(onFailure) { recent.setFavorite(query, enabled) }
+    }
+
+    private fun updateSearches(onFailure: () -> Unit, update: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                update()
+            } catch (_: IOException) {
+                onFailure()
+            }
+        }
+    }
+
     fun submit(next: OnlineSearch) {
+        viewModelScope.launch {
+            try {
+                recent.record(next)
+            } catch (_: IOException) {
+                // 기록 저장 실패가 검색 실행에 영향을 주지 않도록 한다.
+            }
+        }
         if (next == search) return
         history.submit(next)
         resumeFeed()
