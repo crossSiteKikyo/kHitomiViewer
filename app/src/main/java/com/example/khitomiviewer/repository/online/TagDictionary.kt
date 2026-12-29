@@ -39,7 +39,11 @@ internal class TagDictionary(names: List<String>, private val translations: Map<
                 Json.decodeFromString<Map<String, String>>(it.readText())
             }
             val names = assets.open("tag_names.txt").bufferedReader().use { it.readLines() }
-            return TagDictionary(names, translations("tags_ko.json") + translations("tags_parody_ko.json"))
+            return TagDictionary(
+                names,
+                translations("tags_ko.json") + translations("tags_parody_ko.json") +
+                    translations("tags_character_ko.json")
+            )
         }
     }
 }
