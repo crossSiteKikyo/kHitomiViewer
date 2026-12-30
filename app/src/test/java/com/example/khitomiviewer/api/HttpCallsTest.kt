@@ -25,6 +25,11 @@ class HttpCallsTest {
     @get:Rule val folder = TemporaryFolder()
     private val client = newHttpClient()
 
+    @Test fun dispatcherAllowsConfiguredCdnConcurrency() {
+        assertTrue(client.dispatcher.maxRequests >= MAX_CDN_REQUESTS)
+        assertEquals(MAX_CDN_REQUESTS, client.dispatcher.maxRequestsPerHost)
+    }
+
     @After fun close() {
         client.connectionPool.evictAll()
         client.dispatcher.executorService.shutdown()

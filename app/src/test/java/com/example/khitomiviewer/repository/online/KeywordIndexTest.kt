@@ -45,6 +45,7 @@ class KeywordIndexTest {
                 "galleriesindex/version" -> version.toString().encodeToByteArray()
                 "popular/week-korean.nozomi" -> ints(8, 9, 4)
                 tagPath("artist:a") -> ints(8, 4)
+                tagPath("type:imageset") -> ints(8, 9)
                 else -> error(path)
             }
         }
@@ -57,6 +58,8 @@ class KeywordIndexTest {
             repo.feedIndex(mode, RankPeriod.WEEK, search, setOf("artist:a"), false).ids
         assertArrayEquals(intArrayOf(4, 9), feed(FeedMode.LATEST, query))
         assertEquals(4, requests.get())
+        val typed = repo.feedIndex(FeedMode.LATEST, RankPeriod.WEEK, query, emptySet(), false, setOf("imageset"))
+        assertArrayEquals(intArrayOf(9), typed.ids)
         assertArrayEquals(intArrayOf(9, 4), feed(FeedMode.RANKING, query))
         assertArrayEquals(intArrayOf(4), feed(FeedMode.SUBSCRIPTIONS, query))
         assertArrayEquals(intArrayOf(4), repo.searchIds(query.copy(tags = listOf(Tag(name = "artist:a"))), false))

@@ -70,20 +70,8 @@ class GalleryViewModel(
     users.setGallery(id, 1, 0L)
   }
 
-  fun typeOnOff(typeId: Long, flag: Boolean) = viewModelScope.launch {
-    if (flag) {
-      if (typeId !in showTypeIdList.value) {
-        val newList = showTypeIdList.value.toMutableList()
-        newList.add(typeId)
-        prefManager.setTypeIdList(newList)
-      }
-    } else {
-      if (typeId in showTypeIdList.value) {
-        val newList = showTypeIdList.value.toMutableList()
-        newList.remove(typeId)
-        prefManager.setTypeIdList(newList)
-      }
-    }
+  fun typeOnOff(typeId: Long, enabled: Boolean, onLastType: () -> Unit) = viewModelScope.launch {
+    if (!prefManager.setTypeEnabled(typeId, enabled)) onLastType()
   }
 
 }

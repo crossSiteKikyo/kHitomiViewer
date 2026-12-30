@@ -42,6 +42,13 @@ class OnlineRepository internal constructor(
     )
 
     private val permits = Semaphore(maxRequests)
+    internal val blockedCache = cache.blockedIndexCache()
+
+    // Cache the combined result, not thousands of individual responses.
+    internal suspend fun blockedTagIds(name: String): IntArray = withContext(Dispatchers.IO) {
+        val path = tagPath(name)
+        parseIds(download { fetch(path) })
+    }
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     suspend fun koreanIds(refresh: Boolean = false): IntArray =

@@ -39,7 +39,7 @@ internal class FeedSession(
 internal class FeedHistory {
     private val sessions = mutableStateListOf(FeedSession())
     val current get() = sessions.last()
-    val canGoBack get() = current.active.pageNumber > 1 || sessions.size > 1 ||
+    val canGoBack get() = current.active.backPage != null || sessions.size > 1 ||
         current.mode == FeedMode.SUBSCRIPTIONS
 
     fun submit(query: OnlineSearch) {
@@ -48,9 +48,10 @@ internal class FeedHistory {
         sessions.add(current.newSearch(query))
     }
 
-    fun back(previousPage: () -> Unit) {
+    fun back(returnToPage: (Int) -> Unit) {
+        val page = current.active.backPage
         when {
-            current.active.pageNumber > 1 -> previousPage()
+            page != null -> returnToPage(page)
             sessions.size > 1 -> sessions.removeAt(sessions.lastIndex).cancel()
             current.mode == FeedMode.SUBSCRIPTIONS -> current.selectHome()
         }

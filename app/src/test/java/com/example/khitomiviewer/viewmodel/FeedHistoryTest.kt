@@ -21,6 +21,7 @@ class FeedHistoryTest {
             }
             pager.move(page, 2, { error("Unexpected range") }) { it.toList() }
             session.active.pageNumber = pager.number
+            session.active.backPage = pager.backPage
             session.active.scroll = pager.scroll
         }
         for (queryIndex in 0..1) {
@@ -32,9 +33,9 @@ class FeedHistoryTest {
         }
         for (expected in listOf(102, 101, 3, 2, 1)) {
             assertTrue(history.canGoBack)
-            var previous = false
-            history.back { previous = true }
-            if (previous) show(history.current.active.pageNumber - 1)
+            var previous: Int? = null
+            history.back { previous = it }
+            previous?.let { show(it) }
             assertEquals(if (expected > 100) query else OnlineSearch(), history.current.search)
             assertEquals(expected % 100, history.current.active.pageNumber)
             assertEquals(expected, history.current.active.scroll.offset)
@@ -70,6 +71,7 @@ class FeedHistoryTest {
     @Test fun settingsChangeInvalidatesSavedPageBoundaries() {
         val history = FeedHistory()
         history.current.active.pageNumber = 3
+        history.current.active.backPage = 2
         history.submit(OnlineSearch(keywords = "test"))
         history.resetFeeds(home = true, subscriptions = true)
         history.back { fail() }

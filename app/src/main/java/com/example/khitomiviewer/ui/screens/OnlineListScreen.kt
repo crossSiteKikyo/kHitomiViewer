@@ -4,6 +4,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,6 +23,11 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -222,7 +230,7 @@ fun OnlineListScreen(
                 }
                 val spacing = Arrangement.spacedBy(4.dp)
                 val header: @Composable () -> Unit = {
-                    if (paged && rows.isNotEmpty()) CursorControls(model, feed)
+                    if (paged && (rows.isNotEmpty() || feed.pageNumber > 1)) CursorControls(model, feed)
                     if (model.mode == FeedMode.SUBSCRIPTIONS) {
                         Text("좋아요 태그 ${model.likedCount}개",
                             Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
@@ -257,6 +265,7 @@ fun OnlineListScreen(
                             feed.end && model.mode == FeedMode.SUBSCRIPTIONS && model.likedCount == 0 ->
                                 Text("태그를 길게 눌러 좋아요를 설정하면 구독할 수 있어요.")
                             feed.end && feed.failedTags > 0 -> Text("조회에 성공한 구독 결과만 표시했습니다.")
+                            paged && rows.isEmpty() && feed.pageNumber > 1 -> Text("이 페이지에 표시할 갤러리가 없습니다")
                             feed.end -> Text(if (rows.isEmpty()) "표시할 갤러리가 없습니다" else "마지막 갤러리입니다")
                             feed.loading || !feed.ready -> if (!feed.refreshing) CircularProgressIndicator()
                             !paged -> TextButton(onClick = model::more) { Text("더 불러오기") }
@@ -298,20 +307,77 @@ fun OnlineListScreen(
 @Composable
 private fun CursorControls(model: OnlineListViewModel, feed: FeedState) {
     val canGoBack = feed.pageNumber > 1 && !feed.loading
+    val pager = feed.pages
+    val canJump = pager != null && !pager.calculating && !feed.loading
+    val padding = PaddingValues(horizontal = 4.dp)
+    var editing by remember(feed, pager) { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        TextButton(onClick = model::firstPage, enabled = canGoBack) { Text("<< 처음") }
-        TextButton(onClick = model::previousPage, enabled = canGoBack) { Text("< 이전") }
+        TextButton(onClick = model::firstPage, enabled = canGoBack, contentPadding = padding) { Text("<< 처음") }
+        TextButton(onClick = model::previousPage, enabled = canGoBack, contentPadding = padding) { Text("< 이전") }
         if (feed.loading) {
             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
         } else {
-            Text("${feed.pageNumber}페이지", style = MaterialTheme.typography.labelLarge)
+            Column(
+                Modifier.weight(1f).heightIn(min = 48.dp)
+                    .clickable(enabled = canJump, role = Role.Button, onClickLabel = "페이지 이동") { editing = true },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text("${feed.pageNumber}페이지", style = MaterialTheme.typography.labelLarge,
+                    color = if (canJump) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+                if (pager != null) {
+                    val total = when {
+                        pager.exact -> "총 ${pager.totalPages}페이지"
+                        pager.calculating -> "계산 중…"
+                        else -> "약 ${pager.totalPages}페이지"
+                    }
+                    Text(total, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
-        TextButton(onClick = model::nextPage, enabled = !feed.loading && !feed.end) { Text("다음 >") }
+        TextButton(onClick = model::nextPage, enabled = !feed.loading && !feed.end, contentPadding = padding) { Text("다음 >") }
+        TextButton(onClick = model::lastPage, enabled = canJump && !feed.end, contentPadding = padding) { Text("끝 >>") }
     }
+    if (editing && pager != null) {
+        PageJumpDialog(pager.totalPages, pager.exact, onDismiss = { editing = false }) {
+            editing = false
+            model.goToPage(it)
+        }
+    }
+}
+
+@Composable
+private fun PageJumpDialog(total: Int, exact: Boolean, onDismiss: () -> Unit, onJump: (Int) -> Unit) {
+    var input by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    val page = input.toIntOrNull()?.takeIf { it in 1..total }
+    val submit = { if (page != null) onJump(page) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("페이지 이동") },
+        text = {
+            OutlinedTextField(
+                value = input,
+                onValueChange = { if (it.all(Char::isDigit)) input = it },
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                label = { Text("페이지 번호") },
+                singleLine = true,
+                isError = input.isNotEmpty() && page == null,
+                supportingText = {
+                    Text(if (exact) "1~${total}페이지" else "1~${total}페이지 (예상)")
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { submit() })
+            )
+            LaunchedEffect(focus) { focus.requestFocus() }
+        },
+        confirmButton = { TextButton(enabled = page != null, onClick = submit) { Text("이동") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("취소") } }
+    )
 }
 
 private fun sortLabel(period: RankPeriod?) = period?.let { "인기순 (${it.label})" } ?: "최신순"

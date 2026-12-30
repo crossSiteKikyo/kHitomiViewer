@@ -213,6 +213,56 @@ class OnlineListScreenTest {
             and hasStateDescription("온라인 목록 25건")
     ).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
 
+    @Test fun cursorJumpByNumberAndLastPage() = withCursorMode {
+        rule.waitUntil(60000) {
+            rule.onAllNodes(hasText("끝 >>") and isEnabled()).fetchSemanticsNodes().size == 2
+        }
+        rule.onAllNodesWithText("1페이지")[0].performClick()
+        val field = rule.onNode(hasSetTextAction() and hasAnyAncestor(isDialog()))
+        for (invalid in listOf("0", "99999999999")) {
+            field.performTextReplacement(invalid)
+            rule.onNodeWithText("이동").assertIsNotEnabled()
+        }
+        field.performTextReplacement("12")
+        rule.onNodeWithText("이동").performClick()
+        waitForPage(12)
+        rule.onAllNodesWithText("< 이전")[0].performClick()
+        waitForPage(11)
+        rule.onAllNodesWithText("끝 >>")[0].performClick()
+        rule.waitUntil(60000) {
+            rule.onAllNodesWithText("총 ", substring = true).fetchSemanticsNodes().size == 2 &&
+                rule.onAllNodes(hasText("끝 >>") and isNotEnabled()).fetchSemanticsNodes().size == 2
+        }
+        rule.onAllNodesWithText("다음 >")[0].assertIsNotEnabled()
+        rule.runOnIdle { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        waitForPage(11)
+        rule.onAllNodesWithText("끝 >>")[0].performClick()
+        rule.waitUntil(60000) {
+            rule.onAllNodes(hasText("끝 >>") and isNotEnabled()).fetchSemanticsNodes().size == 2 &&
+                rule.onAllNodesWithText("총 ", substring = true).fetchSemanticsNodes().size == 2
+        }
+        rule.onAllNodesWithText("<< 처음")[0].performClick()
+        waitForPage(1)
+        rule.onAllNodesWithText("총 ", substring = true).assertCountEquals(2)
+    }
+
+    @Test fun backFromLastRestoresFirstPageScroll() = withCursorMode {
+        rule.waitUntil(60000) {
+            rule.onAllNodes(hasText("끝 >>") and isEnabled()).fetchSemanticsNodes().size == 2
+        }
+        rule.onNodeWithContentDescription("bottom").performClick()
+        rule.waitUntil(5000) { cursorRange().let { it.value() > 0f && it.value() == it.maxValue() } }
+        val saved = cursorRange().value()
+        rule.onAllNodesWithText("끝 >>")[1].performClick()
+        rule.waitUntil(60000) {
+            rule.onAllNodesWithText("총 ", substring = true).fetchSemanticsNodes().size == 2 &&
+                rule.onAllNodes(hasText("끝 >>") and isNotEnabled()).fetchSemanticsNodes().size == 2
+        }
+        rule.runOnIdle { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        waitForPage(1)
+        rule.waitUntil(5000) { cursorRange().value() == saved }
+    }
+
     @Test fun cursorScrollButtonsAndVolumeKeys() = withCursorMode {
         fun press(code: Int) = rule.runOnIdle {
             check(rule.activity.onKeyDown(code, KeyEvent(KeyEvent.ACTION_DOWN, code)))

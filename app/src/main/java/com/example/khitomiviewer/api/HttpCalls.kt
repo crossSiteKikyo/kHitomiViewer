@@ -10,10 +10,13 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resumeWithException
 
-internal const val MAX_CDN_REQUESTS = 40
+internal const val MAX_CDN_REQUESTS = 80
 
 internal fun newHttpClient() = OkHttpClient.Builder()
-    .dispatcher(Dispatcher().apply { maxRequestsPerHost = MAX_CDN_REQUESTS })
+    .dispatcher(Dispatcher().apply {
+        maxRequests = maxOf(maxRequests, MAX_CDN_REQUESTS)
+        maxRequestsPerHost = MAX_CDN_REQUESTS
+    })
     .callTimeout(12, TimeUnit.SECONDS)
     .build()
 

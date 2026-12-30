@@ -2,6 +2,7 @@ package com.example.khitomiviewer.viewmodel
 
 import com.example.khitomiviewer.repository.online.FeedIndex
 import com.example.khitomiviewer.repository.online.KoreanCursor
+import com.example.khitomiviewer.repository.online.PageEstimate
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -16,6 +17,199 @@ import java.io.IOException
 
 class CursorPagesTest {
     private val noRange: suspend (KoreanCursor) -> FeedIndex = { error("Unexpected range") }
+
+    @Test fun backFromLastRestoresThePageActuallyVisitedEvenAfterPrefetch() = runBlocking {
+        val pages = CursorPages<Int>(FeedIndex(IntArray(74899) { it + 1 }), 50)
+        val plan: JumpIds = { index, offset, _ -> index.ids.copyOfRange(offset, index.ids.size) }
+        suspend fun go(page: Int, restore: Boolean = false) {
+            pages.move(page, 25, noRange, restore, jumpIds = plan) { it.toList() }
+        }
+        go(1)
+        pages.scroll.offset = 180
+        pages.prefetchNext(this, 25, noRange, { fail() }) { it.toList() }
+        pages.refineTotal(this) { PageEstimate(74899) }
+        yield()
+        assertNull(pages.backPage)
+        go(LAST_PAGE)
+        assertEquals(1498, pages.number)
+        assertEquals(1, pages.backPage)
+        val failure = runCatching {
+            pages.move(1, 25, noRange, true) { throw IOException() }
+        }
+        assertTrue(failure.exceptionOrNull() is IOException)
+        assertEquals(1, pages.backPage)
+        go(checkNotNull(pages.backPage), true)
+        assertEquals(1, pages.number)
+        assertEquals(180, pages.scroll.offset)
+        assertNull(pages.backPage)
+
+        go(350)
+        pages.scroll.offset = 79
+        go(12)
+        go(LAST_PAGE)
+        for (expected in listOf(12, 350, 1)) {
+            assertEquals(expected, pages.backPage)
+            go(checkNotNull(pages.backPage), true)
+            if (expected == 350) assertEquals(79, pages.scroll.offset)
+        }
+        assertNull(pages.backPage)
+    }
+
+    @Test fun directJumpSkipsDetailsPreservesOrderAndConfirmsLastPage() = runBlocking {
+        val ids = (1000 downTo 1).toList()
+        val pages = CursorPages<Int>(FeedIndex(ids.toIntArray()), 25)
+        val requests = mutableListOf<Int>()
+        var plans = 0
+        suspend fun go(to: Int) = pages.move(to, 20, noRange, jumpIds = { index, offset, _ ->
+            plans++
+            index.ids.copyOfRange(offset, index.ids.size)
+        }) { batch ->
+            requests.addAll(batch.toList())
+            batch.filter { it != 943 && it != 3 }
+        }
+        go(1)
+        pages.refineTotal(this) { PageEstimate(ids.size) }
+        yield()
+        requests.clear()
+        assertEquals(ids.subList(225, 250), go(10))
+        assertEquals(ids.subList(225, 250), requests)
+        assertFalse(pages.exact)
+        assertEquals(ids.subList(50, 75).filter { it != 943 }, go(3))
+        assertEquals(ids.subList(75, 100), go(4))
+        requests.clear()
+        assertEquals(ids.takeLast(25).filter { it != 3 }, go(LAST_PAGE))
+        assertEquals(ids.takeLast(25), requests)
+        assertTrue(pages.end)
+        assertTrue(pages.exact)
+        assertEquals(40, pages.number)
+        assertEquals(40, pages.totalPages)
+        assertEquals(ids.subList(950, 975), go(39))
+        assertFalse(pages.end)
+        assertTrue(pages.exact)
+        assertEquals(ids.take(25), go(1))
+        assertEquals(ids.takeLast(25).filter { it != 3 }, go(LAST_PAGE))
+        assertEquals(1, plans)
+    }
+
+    @Test fun failedJumpKeepsCursorAndLastSkipsDeletedTail() = runBlocking {
+        val pages = CursorPages<Int>(FeedIndex((1..11).toList().toIntArray()), 3)
+        val plan: JumpIds = { index, offset, _ -> index.ids.drop(offset).toIntArray() }
+        pages.move(1, 3, noRange) { it.toList() }
+        pages.scroll.offset = 87
+        pages.refineTotal(this) { PageEstimate(11) }
+        yield()
+        val failure = runCatching {
+            pages.move(LAST_PAGE, 3, noRange, jumpIds = plan) { throw IOException() }
+        }
+        assertTrue(failure.exceptionOrNull() is IOException)
+        assertEquals(1, pages.number)
+        assertEquals(87, pages.scroll.offset)
+        assertFalse(pages.exact)
+        assertEquals(listOf(4, 5, 6), pages.move(2, 3, noRange) { it.toList() })
+        val last = pages.move(LAST_PAGE, 3, noRange, jumpIds = plan) { it.filter { id -> id < 10 } }
+        assertEquals(listOf(7, 8, 9), last)
+        assertEquals(3, pages.number)
+        assertTrue(pages.exact)
+        assertTrue(pages.end)
+    }
+
+    @Test fun previewKeepsPageBoundariesAndScrollAfterFiltering() = runBlocking {
+        val scroll = FeedScroll()
+        val pages = CursorPages<Int>(FeedIndex((1..14).toList().toIntArray()), 5, 3, scroll)
+        val fetched = mutableListOf<List<Int>>()
+        val previews = mutableListOf<List<Int>>()
+        suspend fun load(number: Int) = pages.move(number, 4, noRange, onPreview = {
+            previews.add(it)
+            scroll.offset = 41
+        }) { ids ->
+            fetched.add(ids.toList())
+            ids.filter { it != 2 }
+        }
+        assertEquals(listOf(1, 3, 4, 5, 6), load(1))
+        assertSame(scroll, pages.scroll)
+        assertEquals(41, pages.scroll.offset)
+        assertEquals(listOf(7, 8, 9, 10, 11), load(2))
+        assertEquals(listOf(listOf(1, 3)), previews)
+        assertEquals(listOf(3, 3, 4, 1), fetched.map { it.size })
+        assertEquals((1..11).toList(), fetched.flatten())
+        load(1)
+        assertEquals(41, pages.scroll.offset)
+    }
+
+    @Test fun emptyFirstBatchAndFailedRemainderDoNotAdvanceCursor() = runBlocking {
+        val pages = CursorPages<Int>(FeedIndex((1..9).toList().toIntArray()), 5, 2)
+        val previews = mutableListOf<List<Int>>()
+        val failure = runCatching {
+            pages.move(1, 3, noRange, onPreview = { previews.add(it) }) {
+                if (it.first() == 6) throw IOException()
+                it.filter { id -> id > 2 }
+            }
+        }
+        assertTrue(failure.exceptionOrNull() is IOException)
+        assertEquals(listOf(listOf(3, 4, 5)), previews)
+        assertEquals(0, pages.number)
+        assertEquals((3..7).toList(), pages.move(1, 3, noRange) { it.filter { id -> id > 2 } })
+    }
+
+    @Test fun goingBackKeepsOneRunningEstimate() = runBlocking {
+        val pages = CursorPages<Int>(FeedIndex(IntArray(12) { it }), 2)
+        pages.move(1, 2, noRange) { it.toList() }
+        pages.move(2, 2, noRange) { it.toList() }
+        val result = CompletableDeferred<PageEstimate>()
+        pages.refineTotal(this) { result.await() }
+        yield()
+        pages.move(1, 2, noRange) { error("Cache miss") }
+        pages.refineTotal(this) { error("Duplicate calculation") }
+        assertTrue(pages.calculating)
+        result.complete(PageEstimate(8))
+        yield()
+        assertFalse(pages.calculating)
+        assertEquals(4, pages.totalPages)
+    }
+
+    @Test fun estimateWaitsForPrefetchAndFinalCountSurvivesNavigation() = runBlocking {
+        val pages = CursorPages<Int>(FeedIndex((1..9).toList().toIntArray()), 2)
+        pages.move(1, 2, noRange) { it.toList() }
+        assertEquals(5, pages.totalPages)
+        assertFalse(pages.exact)
+        val ready = CompletableDeferred<Unit>()
+        pages.prefetchNext(this, 2, noRange, { fail() }) { ready.await(); it.toList() }
+        val started = CompletableDeferred<Unit>()
+        pages.refineTotal(this) {
+            started.complete(Unit)
+            PageEstimate(7, intArrayOf(5, 7))
+        }
+        yield()
+        assertFalse(started.isCompleted)
+        ready.complete(Unit)
+        started.await()
+        assertEquals(4, pages.totalPages)
+        assertEquals(listOf(3, 4), pages.move(2, 2, noRange) { error("Cache miss") })
+        val fetched = mutableListOf<Int>()
+        assertEquals(listOf(6, 8), pages.move(3, 2, noRange) { fetched.addAll(it.toList()); it.toList() })
+        assertEquals(listOf(6, 8), fetched)
+        assertNull(pages.move(4, 2, noRange) { emptyList() })
+        assertTrue(pages.exact)
+        assertEquals(3, pages.totalPages)
+        pages.move(1, 2, noRange) { it.toList() }
+        assertFalse(pages.end)
+        assertTrue(pages.exact)
+        assertEquals(3, pages.totalPages)
+    }
+
+    @Test fun rangeTotalAndCancelledEstimateDoNotBlockNavigation() = runBlocking {
+        val first = FeedIndex(intArrayOf(1, 2, 3, 4), next = KoreanCursor(4, 101, "v1", 4))
+        val pages = CursorPages<Int>(first, 2)
+        pages.move(1, 2, noRange) { it.toList() }
+        pages.refineTotal(this) { awaitCancellation() }
+        yield()
+        assertEquals(listOf(3, 4), pages.move(2, 2, noRange) { it.toList() })
+        pages.cancelPrefetch()
+        assertEquals(51, pages.totalPages)
+        pages.refineTotal(this) { PageEstimate(1) }
+        yield()
+        assertEquals(2, pages.totalPages)
+    }
 
     @Test fun preparesOnlyOnePageAndKeepsScrollUntilNavigation() = runBlocking {
         val pages = CursorPages<Int>(FeedIndex(IntArray(8) { it }), 2)

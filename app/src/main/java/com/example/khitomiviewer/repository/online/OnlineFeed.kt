@@ -19,14 +19,13 @@ internal data class FeedPreferences(
     val galleries: Map<Long, GalleryState>,
     val tags: Map<String, Tag>,
     val types: Map<String, Long>,
-    val allTypes: Map<String, Long> = types,
     val subscription: Boolean = false,
     val onlinePageSize: Int? = null
 ) {
     val liked = tags.filterValues { it.likeStatus == 2 }.keys
 
     fun forMode(mode: FeedMode) = if (mode == FeedMode.SUBSCRIPTIONS)
-        copy(types = allTypes, subscription = true) else this
+        copy(subscription = true) else this
 
     fun acceptsGallery(id: Long) = subscription || galleries[id]?.likeStatus != 0
 
@@ -75,16 +74,22 @@ class OnlineFeed internal constructor(
         FeedPreferences(
             galleries.associateBy { it.gId },
             tags.associate { it.name to Tag(name = it.name, likeStatus = it.likeStatus, likeStatusChangedAt = it.likeStatusChangedAt) },
-            types.filterValues { it in enabled }, types,
+            types.filterValues { it in enabled },
             onlinePageSize = if (paged) size else null
         )
     }.flowOn(Dispatchers.IO)
 
     internal suspend fun index(
         mode: FeedMode, period: RankPeriod, search: OnlineSearch, prefs: FeedPreferences, refresh: Boolean
-    ) = online.feedIndex(mode, period, search, prefs.liked, refresh)
+    ) = online.feedIndex(mode, period, search, prefs.liked, refresh, prefs.types.keys)
 
     internal suspend fun nextPage(cursor: KoreanCursor) = online.latestPage(cursor, refresh = false)
+
+    internal suspend fun estimate(index: FeedIndex, prefs: FeedPreferences, refresh: Boolean) =
+        online.estimatePages(index, prefs, refresh)
+
+    internal suspend fun jumpIds(index: FeedIndex, offset: Int, prefs: FeedPreferences, estimate: PageEstimate) =
+        online.jumpIds(index, offset, prefs, estimate)
 
     internal suspend fun suggestions(keyword: String, selected: List<Tag>, extra: Sequence<String>) = withContext(Dispatchers.IO) {
         dictionary().search(keyword, selected.map { it.name }.toSet(), extra = extra)

@@ -17,6 +17,9 @@ internal class OnlineCache(
     private val diskLimit: Long = 16L * 1024 * 1024,
     private val now: () -> Long = System::currentTimeMillis
 ) {
+    // Large block lists must not evict gallery details or share their striped locks.
+    internal fun blockedIndexCache() = OnlineCache(directory.resolve("blocked-v1"), 512 * 1024, 2L * 1024 * 1024, now)
+
     private class Entry(val bytes: ByteArray, val savedAt: Long)
     private val memory = LinkedHashMap<String, Entry>(32, 0.75f, true)
     private var memorySize = 0

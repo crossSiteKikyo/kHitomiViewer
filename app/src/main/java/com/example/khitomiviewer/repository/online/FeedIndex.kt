@@ -28,24 +28,40 @@ internal data class FeedIndex(val ids: IntArray, val failedTags: Int = 0, val ne
 internal class SubscriptionUnavailable : IOException("No subscription index available")
 
 internal suspend fun OnlineRepository.feedIndex(
-    mode: FeedMode, period: RankPeriod, search: OnlineSearch, liked: Set<String>, refresh: Boolean
+    mode: FeedMode, period: RankPeriod, search: OnlineSearch, liked: Set<String>, refresh: Boolean,
+    types: Set<String> = onlineTypes.keys
 ): FeedIndex = withContext(Dispatchers.Default) {
-    if (mode == FeedMode.LATEST) {
-        return@withContext if (!search.hasIndexFilter) latestPage(null, refresh)
-        else FeedIndex(searchIds(search, refresh))
-    }
+    if (types.isEmpty()) return@withContext FeedIndex(intArrayOf())
     if (mode == FeedMode.SUBSCRIPTIONS && liked.isEmpty()) return@withContext FeedIndex(intArrayOf())
 
-    val filter = if (!search.hasIndexFilter) null
+    // 번호 검색은 한국어 인덱스에 없는 작품도 상세 정보에서 타입을 확인한다.
+    val filterTypes = types != onlineTypes.keys && search.gid == null
+    if (mode == FeedMode.LATEST && !search.hasIndexFilter) {
+        if (!filterTypes) return@withContext latestPage(null, refresh)
+        if (types.size == 1) {
+            return@withContext FeedIndex(tagIds("type:${types.single()}", refresh).distinct().toIntArray())
+        }
+    }
+    val typeFilter = if (!filterTypes) null else async {
+        val indexes = types.map { async { tagIds("type:$it", refresh) } }.awaitAll()
+        HashSet<Int>().apply { for (index in indexes) for (id in index) add(id) }
+    }
+    val filter = if (mode == FeedMode.LATEST || !search.hasIndexFilter) null
         else async { searchIds(search, refresh).toHashSet() }
     val base = when {
+        // 여러 타입의 합집합은 한국어 인덱스 순서로 표시한다.
+        mode == FeedMode.LATEST -> FeedIndex(searchIds(search, refresh))
         mode == FeedMode.RANKING -> FeedIndex(popularIds(period, refresh).distinct().toIntArray())
         // A missing-field subscription needs the full candidate list and metadata verification.
         liked.any { it in missingFields } -> FeedIndex(koreanIds(refresh).distinct().sortedDescending().toIntArray())
         else -> subscriptionIndex(liked, refresh)
     }
-    val allowed = filter?.await() ?: return@withContext base
-    base.copy(ids = base.ids.filter { it in allowed }.toIntArray())
+    val allowed = filter?.await()
+    val typed = typeFilter?.await()
+    if (allowed == null && typed == null) return@withContext base
+    base.copy(ids = base.ids.filter { id ->
+        (typed == null || id in typed) && (allowed == null || id in allowed)
+    }.toIntArray())
 }
 
 private suspend fun OnlineRepository.subscriptionIndex(liked: Set<String>, refresh: Boolean) =

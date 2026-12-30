@@ -164,6 +164,55 @@ class OnlineRepositoryTest {
         assertEquals(2, repo.koreanIds().size)
     }
 
+    @Test fun livePageEstimateWithBlockedTags() {
+        assumeTrue(System.getenv("KHITOMI_LIVE") == "1")
+        runBlocking {
+            val client = newHttpClient()
+            try {
+                val repo = OnlineRepository(HitomiApi(client), folder.root)
+                val first = repo.latestPage(null, true)
+                val tags = listOf("full color", "female:glasses").associateWith {
+                    com.example.khitomiviewer.room.entity.Tag(name = it, likeStatus = 0)
+                }
+                val prefs = FeedPreferences(emptyMap(), tags, onlineTypes)
+                val result = repo.estimatePages(first, prefs, false)
+                val blocked = tags.keys.flatMap { repo.tagIds(it).toList() }.toSet()
+                val ids = repo.koreanIds()
+                assertEquals(ids.size, first.candidateCount)
+                assertEquals(ids.count { it !in blocked }, result.candidates)
+                assertTrue(result.candidates in 1 until ids.size)
+                println("candidates=${ids.size} filtered=${result.candidates}")
+            } finally {
+                client.connectionPool.evictAll()
+                client.dispatcher.executorService.shutdown()
+            }
+        }
+    }
+
+    @Test fun liveTypeIndexesMatchGalleryDetails() {
+        assumeTrue(System.getenv("KHITOMI_LIVE") == "1")
+        runBlocking {
+            val client = newHttpClient()
+            try {
+                val repo = OnlineRepository(HitomiApi(client), folder.root)
+                for (type in listOf("artistcg", "gamecg", "imageset")) {
+                    val index = repo.feedIndex(
+                        FeedMode.LATEST, RankPeriod.WEEK, OnlineSearch(), emptySet(), true, setOf(type)
+                    )
+                    val batch = index.ids.take(FeedMode.LATEST.batchSize(initial = true)).toIntArray()
+                    val prefs = FeedPreferences(emptyMap(), emptyMap(), onlineTypes.filterKeys { it == type })
+                    val rows = fetchRows(repo, batch, prefs, false)
+                    println("$type count=${index.ids.size} visible=${rows.size}/${batch.size}")
+                    assertTrue(rows.isNotEmpty())
+                    assertEquals(batch.toList(), rows.map { it.gId.toInt() })
+                }
+            } finally {
+                client.connectionPool.evictAll()
+                client.dispatcher.executorService.shutdown()
+            }
+        }
+    }
+
     @Test fun liveCompareThumbnailPaths() {
         assumeTrue(System.getenv("KHITOMI_LIVE") == "1")
         runBlocking {

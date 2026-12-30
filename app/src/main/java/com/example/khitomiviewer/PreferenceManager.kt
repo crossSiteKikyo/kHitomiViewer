@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.khitomiviewer.repository.online.onlineTypes
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -19,6 +20,25 @@ val Context.dataStore by preferencesDataStore(name = "setting")
 
 internal const val DEFAULT_ONLINE_PAGE_SIZE = 50
 internal val onlinePageSizes = listOf(25, DEFAULT_ONLINE_PAGE_SIZE, 100)
+
+internal fun enabledTypeIds(saved: String?): List<Long> {
+  val all = onlineTypes.values.toList()
+  if (saved == null) return all
+  val ids = try {
+    Json.decodeFromString<List<Long>>(saved)
+  } catch (_: IllegalArgumentException) {
+    return all
+  }
+  return all.filter { it in ids }.ifEmpty { all }
+}
+
+internal fun updatedTypeIds(current: List<Long>, id: Long, enabled: Boolean): List<Long>? =
+  when {
+    enabled == (id in current) -> current
+    enabled -> current + id
+    current.size == 1 -> null
+    else -> current - id
+  }
 
 enum class MangaViewMode(val method: String, val rtl: Boolean? = null) {
   SCROLL("scroll"),
@@ -165,17 +185,17 @@ class PreferenceManager(private val context: Context) {
     setPreference(Keys.TAG_LIKE_STATUS_ORDER, order)
 
   // 보일 타입 ID들 관련
-  val typeIdList: Flow<List<Long>> = getPreference(Keys.TYPE_ID_LIST, "[1,2,3,4,5]")
-    .map { jsonString ->
-      try {
-        Json.decodeFromString<List<Long>>(jsonString)
-      } catch (e: Exception) {
-        listOf(1L, 2L, 3L, 4L, 5L) // 파싱 실패 시 기본값
-      }
-    }
+  val typeIdList: Flow<List<Long>> = settings.map { enabledTypeIds(it[Keys.TYPE_ID_LIST]) }
 
-  suspend fun setTypeIdList(list: List<Long>) {
-    val jsonString = Json.encodeToString(list)
-    setPreference(Keys.TYPE_ID_LIST, jsonString)
+  suspend fun setTypeEnabled(id: Long, enabled: Boolean): Boolean {
+    var accepted = true
+    // 연속 탭도 직전 변경을 반영한 상태에서 검사한다.
+    context.dataStore.edit { prefs ->
+      val current = enabledTypeIds(prefs[Keys.TYPE_ID_LIST])
+      val next = updatedTypeIds(current, id, enabled)
+      if (next == null) accepted = false
+      else if (next != current) prefs[Keys.TYPE_ID_LIST] = Json.encodeToString(next)
+    }
+    return accepted
   }
 }

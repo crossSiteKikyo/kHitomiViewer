@@ -102,13 +102,12 @@ class OnlineFeedTest {
         assertEquals(search.names.map(::tagPath).toSet(), calls.toSet())
     }
 
-    @Test fun subscriptionsKeepDislikesAndIgnoreTypeSettingsButRequireLikedTag() = runBlocking {
+    @Test fun subscriptionsKeepDislikesButRequireSelectedTypeAndLikedTag() = runBlocking {
         val user = prefs.copy(
-            types = emptyMap(),
             tags = prefs.tags + ("group:null" to Tag(name = "group:null", likeStatus = 2))
         )
         val subscribed = user.forMode(FeedMode.SUBSCRIPTIONS)
-        val rows = fetchRows(repo(), intArrayOf(9, 8, 7), subscribed, false)
+        val rows = fetchRows(repo(), intArrayOf(9, 8, 7, 6), subscribed, false)
         assertEquals(listOf(9L, 8L, 7L), rows.mapNotNull(subscribed::applyTo).map { it.gId })
         assertEquals(0, rows.first().likeStatus)
         assertNull(prefs.forMode(FeedMode.SUBSCRIPTIONS).applyTo(rows.first()))

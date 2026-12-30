@@ -26,6 +26,8 @@ import java.io.IOException
 
 internal data class FeedKey(val mode: FeedMode, val period: RankPeriod? = null)
 
+private const val FIRST_BATCH_SIZE = 25
+
 internal class FeedState(val key: FeedKey) {
     var rows by mutableStateOf(emptyList<GalleryFullDto>())
     var loading by mutableStateOf(false)
@@ -40,8 +42,9 @@ internal class FeedState(val key: FeedKey) {
     var failedRefresh = false
     var request: Job? = null
     var scroll by mutableStateOf(FeedScroll())
-    var pages: CursorPages<GalleryFullDto>? = null
+    var pages by mutableStateOf<CursorPages<GalleryFullDto>?>(null)
     var pageNumber by mutableStateOf(1)
+    var backPage by mutableStateOf<Int?>(null)
     var pendingPage = 1
     var restorePageScroll = false
 
@@ -132,7 +135,7 @@ class OnlineListViewModel internal constructor(
         if (!canGoBack) return
         if (paged) active.cancel()
         val before = history.current
-        history.back(::previousPage)
+        history.back { navigate(it, restoreScroll = true) }
         if (history.current !== before) updateVisibleRows()
         resumeFeed()
     }
@@ -153,14 +156,17 @@ class OnlineListViewModel internal constructor(
         else if (state.rows.size < 20) prefetch()
     }
 
-    private fun FeedState.prefetchNextPage() {
+    private fun FeedState.prefetchNextPage(refresh: Boolean = false) {
         if (paused || this !== active || end) return
+        val pager = pages ?: return
+        val index = page ?: return
         val prefs = preferences?.forMode(key.mode) ?: return
         val query = search
-        pages?.prefetchNext(
+        pager.prefetchNext(
             viewModelScope, key.mode.batchSize(initial = false), feed::nextPage,
             onEnd = { end = true }
         ) { ids -> feed.batch(ids, prefs, refresh = false, search = query) }
+        pager.refineTotal(viewModelScope) { feed.estimate(index, prefs, refresh) }
     }
 
     private var preferences by mutableStateOf<FeedPreferences?>(null)
@@ -185,14 +191,15 @@ class OnlineListViewModel internal constructor(
                     if (old != null && old != next) {
                         val pagingChanged = old.onlinePageSize != next.onlinePageSize
                         // New exclusions change the page boundaries, even for cached pages.
-                        val resetHome = pagingChanged || old.types != next.types ||
+                        val resetAll = pagingChanged || old.types != next.types
+                        val resetHome = resetAll ||
                             old.tags.any { (name, tag) -> tag.likeStatus == 0 && next.tags[name]?.likeStatus != 0 } ||
                             old.galleries.any { (id, g) -> g.likeStatus == 0 && next.acceptsGallery(id) } ||
                             search.names.any { old.tags[it]?.likeStatus != 0 && next.tags[it]?.likeStatus == 0 } ||
                             (paged && (next.tags.any { (name, tag) ->
                                 tag.likeStatus == 0 && old.tags[name]?.likeStatus != 0
                             } || next.galleries.any { (id, g) -> g.likeStatus == 0 && old.acceptsGallery(id) }))
-                        val resetSubscriptions = pagingChanged || old.liked != next.liked
+                        val resetSubscriptions = resetAll || old.liked != next.liked
                         history.resetFeeds(resetHome, resetSubscriptions)
                         updateVisibleRows()
                     }
@@ -230,6 +237,15 @@ class OnlineListViewModel internal constructor(
     }
 
     fun firstPage() = navigate(1)
+    fun lastPage() {
+        val pager = active.pages ?: return
+        if (!pager.calculating && !active.end) navigate(LAST_PAGE)
+    }
+
+    fun goToPage(number: Int) {
+        val pager = active.pages ?: return
+        if (!pager.calculating && number in 1..pager.totalPages) navigate(number)
+    }
     fun previousPage() = navigate(active.pageNumber - 1, restoreScroll = true)
     fun nextPage() = navigate(active.pageNumber + 1)
 
@@ -276,9 +292,17 @@ class OnlineListViewModel internal constructor(
                 var index = result ?: page ?: return@launch
                 val pageSize = prefs.onlinePageSize
                 if (pageSize != null) {
-                    val pager = if (replace) CursorPages<GalleryFullDto>(index, pageSize) else checkNotNull(pages)
+                    val showPreview = replace && !ready && rows.isEmpty()
+                    val pager = if (replace) CursorPages<GalleryFullDto>(
+                        index, pageSize, FIRST_BATCH_SIZE, if (showPreview) scroll else FeedScroll()
+                    ) else checkNotNull(pages)
                     val loaded = pager.move(
-                        destination, target.batchSize(initial = false), feed::nextPage, restoreScroll
+                        destination, target.batchSize(initial = false), feed::nextPage, restoreScroll,
+                        onPreview = if (!showPreview) null else { partial ->
+                            val current = preferences?.forMode(target)
+                            if (current != null) rows = partial.mapNotNull(current::applyTo)
+                        },
+                        jumpIds = { range, offset, estimate -> feed.jumpIds(range, offset, prefs, estimate) }
                     ) { ids -> feed.batch(ids, prefs, force, query) }
                     if (loaded != null) {
                         val current = preferences?.forMode(target) ?: return@launch
@@ -287,10 +311,11 @@ class OnlineListViewModel internal constructor(
                         page = index
                         failedTags = index.failedTags
                         pageNumber = pager.number
+                        backPage = pager.backPage
                         scroll = pager.scroll
                     }
                     end = pager.end
-                    prefetchNextPage()
+                    prefetchNextPage(refresh = force)
                     return@launch
                 }
                 var position = if (replace) 0 else cursor

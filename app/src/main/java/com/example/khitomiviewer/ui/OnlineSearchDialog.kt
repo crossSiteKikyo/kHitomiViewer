@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.khitomiviewer.repository.online.OnlineSearch
-import com.example.khitomiviewer.repository.online.FeedMode
 import com.example.khitomiviewer.repository.online.tagPrefixes
 import com.example.khitomiviewer.repository.online.mergeSuggestions
 import kotlinx.coroutines.withTimeoutOrNull
@@ -149,10 +148,8 @@ internal fun OnlineSearchDialog(model: OnlineListViewModel, korean: Boolean, cha
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)
                     ) { Text("검색") }
                 }
-                if (model.mode != FeedMode.SUBSCRIPTIONS) {
-                    SelectType()
-                    Spacer(Modifier.height(4.dp))
-                }
+                SelectType()
+                Spacer(Modifier.height(4.dp))
                 CustomTextField(
                     input, { input = it },
                     Modifier.fillMaxWidth().heightIn(min = 40.dp)
